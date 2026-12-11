@@ -4,7 +4,7 @@
 
 ## December 2026 - QA fixes
 
-- audit binary syver v0.22.0, goss.yml content unchanged
+- audit binary syver v0.22.0
 - optional syver release signature check (audit_bin_verify_signature)
 - ppc64le and s390x audit binary checksums
 - audit not run in check mode; audit run failures surface
@@ -90,6 +90,9 @@
 - auditd privileged command rules skipped when discovery did not run
 - post initrd rebuilt when its sysctl files differ
 - min_int_uid and suse15cis_pass_inactive_lock_days bridged to the audit
+- 2.1.11 masked unit name ypserv.service
+- meta: community.crypto removed
+- prelim cron install tagged for 2.4.1.x and 6.1.2
 
 ## November 2026 - backlog fixes
 

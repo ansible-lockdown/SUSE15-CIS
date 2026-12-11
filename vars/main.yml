@@ -103,7 +103,7 @@ nfs_services:
 nis_pkgs:
   - ypserv
 nis_services:
-  - yserv.services
+  - ypserv.service
 
 print_pkgs:
   - cups
