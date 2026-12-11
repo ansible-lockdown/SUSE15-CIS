@@ -6,126 +6,139 @@
   listen: "Remount /tmp"
 
 - name: "Adding options for /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Remounting /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Adding options for /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Remounting /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Adding options for /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Remounting /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Adding options for /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Remounting /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Adding options for /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Remounting /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Adding options for /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: "Remounting /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: Grub update
+  when: not system_is_container
   ansible.builtin.command: grub2-mkconfig -o /boot/grub2/grub.cfg
   changed_when: true
-  failed_when: false
   notify: Set_reboot_required
 
 - name: Restart timeservice
+  when: not ansible_check_mode or suse15cis_time_sync_tool != 'chronyd' or 'chrony' in ansible_facts['packages']
   ansible.builtin.systemd:
     name: "{{ suse15cis_time_sync_tool }}"
     state: restarted
@@ -137,11 +150,19 @@
 
 - name: Update Crypto Policy
   ansible.builtin.set_fact:
-    suse15cis_full_crypto_policy: "{{ suse15cis_crypto_policy }}{{ suse15cis_crypto_policy_module }}{% if suse15cis_additional_crypto_policy_module | length > 0 %}:{{ suse15cis_additional_crypto_policy_module }}{% endif %}"
+    suse15cis_full_crypto_policy: "{{ ([suse15cis_crypto_policy] + (l_cis_modules | dict2items | map(attribute='key') | select('in', l_wanted_modules) | list) + suse15cis_additional_crypto_policy_module.split(':')) | select | unique | join(':') }}"
   notify: Set Crypto Policy
+  vars:
+    l_cis_modules:
+      NO-SHA1: "{{ suse15cis_rule_1_6_4 or suse15cis_rule_5_1_5 }}"
+      NO-WEAKMAC: "{{ suse15cis_rule_1_6_5 }}"
+      NO-SSHCBC: "{{ suse15cis_rule_1_6_6 }}"
+      NO-SSHWEAKCIPHERS: "{{ suse15cis_rule_1_6_7 or suse15cis_rule_5_1_4 }}"
+      NO-SSHWEAKMACS: "{{ suse15cis_rule_5_1_6 }}"
+    l_present_modules: "{{ discovered_crypto_policy_pmods.files | default([]) | map(attribute='path') | map('basename') | map('replace', '.pmod', '') | list }}"
+    l_wanted_modules: "{{ suse15cis_crypto_policy_module.split(':') + (l_cis_modules | dict2items | selectattr('value') | map(attribute='key') | select('in', l_present_modules) | list) }}"
 
 - name: Set Crypto Policy
-  when: discovered_system_wide_crypto_policy.stdout != suse15cis_full_crypto_policy
   ansible.builtin.command: |
     update-crypto-policies --set "{{ suse15cis_full_crypto_policy }}"
   changed_when: true
@@ -155,12 +176,19 @@
   failed_when: false
   listen: Reload dconf
 
+- name: Reload firewalld
+  when: not ansible_check_mode or 'firewalld' in ansible_facts['packages']
+  ansible.builtin.systemd:
+    name: firewalld
+    state: reloaded
+
 - name: Restart postfix
   ansible.builtin.service:
     name: postfix
     state: restarted
 
 - name: Restart rsyslog
+  when: not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   ansible.builtin.systemd:
     name: rsyslog
     state: restarted
@@ -180,36 +208,31 @@
   changed_when: true
 
 - name: Flush ipv4 route table
-  when: ansible_facts['virtualization_type'] != "docker"
-  ansible.posix.sysctl:
-    name: net.ipv4.route.flush
-    value: '1'
-    sysctl_set: true
+  when: not system_is_container
+  ansible.builtin.command: sysctl -w net.ipv4.route.flush=1
+  changed_when: true
 
 - name: Flush ipv6 route table
   when:
-    - ansible_facts['virtualization_type'] != "docker"
+    - not system_is_container
     - suse15cis_ipv6_required
-  ansible.posix.sysctl:
-    name: net.ipv6.route.flush
-    value: '1'
-    sysctl_set: true
+  ansible.builtin.command: sysctl -w net.ipv6.route.flush=1
+  changed_when: true
 
 - name: Auditd rules reload
   when:
     - not system_is_container
-    - not discovered_auditd_immutable_check or
-      "'No change' not in discovered_audit_rules_diff"
+    - discovered_auditd_immutable_check.rc | default(1) != 0
+    - "'No change' not in (discovered_audit_rules_diff.stdout | default(''))"
   ansible.builtin.command: augenrules --load
   changed_when: true
   listen: update auditd
 
 - name: Audit_immutable_fact
-  when:
-    - discovered_audit_rules_updated.changed
-    - auditd_immutable_check is defined
+  when: discovered_auditd_immutable_check.rc | default(1) == 0
   ansible.builtin.debug:
     msg: "Reboot required for auditd to apply new rules as immutable set"
+  changed_when: true
   notify: Set_reboot_required
 
 - name: Stop auditd process
@@ -219,7 +242,9 @@
   listen: Restart auditd
 
 - name: Start auditd process
-  when: not system_is_container
+  when:
+    - not system_is_container
+    - not ansible_check_mode or 'audit' in ansible_facts['packages']
   ansible.builtin.systemd_service:
     name: auditd
     state: started
@@ -234,6 +259,15 @@
   when: suse15cis_use_pam_config
   ansible.builtin.command: pam-config --update
   changed_when: true
+
+- name: Reapply pam_pwhistory use_authtok
+  when:
+    - suse15cis_use_pam_config
+    - suse15cis_rule_5_3_2_3_3
+    - suse15cis_disruption_high
+  ansible.builtin.command: pam-config -a --pwhistory --pwhistory-use_authtok
+  changed_when: true
+  listen: Update pam-config
 
 - name: Set_reboot_required
   ansible.builtin.set_fact:

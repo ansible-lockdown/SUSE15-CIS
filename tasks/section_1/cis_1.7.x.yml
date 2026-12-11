@@ -5,6 +5,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - banner
     - patch
     - rule_1.7.1
@@ -40,6 +41,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_1.7.2
     - NIST800-53R5_CM-1
@@ -57,6 +59,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - banner
     - patch
     - rule_1.7.3
@@ -75,6 +78,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - perms
     - patch
     - rule_1.7.4
@@ -93,25 +97,43 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - perms
     - patch
     - rule_1.7.5
-  ansible.builtin.file:
-    path: /etc/issue
-    owner: root
-    group: root
-    mode: 'u-x,go-wx'
+  block:
+    - name: "1.7.5 | AUDIT | Ensure access to /etc/issue is configured | Check issue"
+      ansible.builtin.stat:
+        path: /etc/issue
+      register: discovered_issue_file
+
+    - name: "1.7.5 | PATCH | Ensure access to /etc/issue is configured | Set owner and mode"
+      when: discovered_issue_file.stat.exists
+      ansible.builtin.file:
+        path: /etc/issue
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
 
 - name: "1.7.6 | PATCH | Ensure access to /etc/issue.net is configured"
   when: suse15cis_rule_1_7_6
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - perms
     - patch
     - rule_1.7.6
-  ansible.builtin.file:
-    path: /etc/issue.net
-    owner: root
-    group: root
-    mode: 'u-x,go-wx'
+  block:
+    - name: "1.7.6 | AUDIT | Ensure access to /etc/issue.net is configured | Check issue.net"
+      ansible.builtin.stat:
+        path: /etc/issue.net
+      register: discovered_issue_net_file
+
+    - name: "1.7.6 | PATCH | Ensure access to /etc/issue.net is configured | Set owner and mode"
+      when: discovered_issue_net_file.stat.exists
+      ansible.builtin.file:
+        path: /etc/issue.net
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'

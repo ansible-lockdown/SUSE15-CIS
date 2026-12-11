@@ -7,6 +7,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_5.3.2.3.1
     - pam
@@ -16,6 +17,7 @@
       when: suse15cis_use_pam_config
       ansible.builtin.command: pam-config --query --pwhistory --pwhistory-remember
       changed_when: false
+      check_mode: false
       failed_when: discovered_pwhistory_remember.rc not in [ 0, 1 ]
       register: discovered_pwhistory_remember
 
@@ -35,6 +37,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_5.3.2.3.2
     - pam
@@ -44,6 +47,7 @@
       when: suse15cis_use_pam_config
       ansible.builtin.command: pam-config --query --pwhistory
       changed_when: false
+      check_mode: false
       failed_when: discovered_pwhistory_enforce_root.rc not in [ 0, 1 ]
       register: discovered_pwhistory_enforce_root
 
@@ -63,6 +67,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_5.3.2.3.3
     - pam
@@ -73,15 +78,25 @@
         set -o pipefail
         grep -P -- '^\s*password\s+([^#\n\r]+)\s+pam_pwhistory\.so\s+([^#\n\r]+\s+)?use_authtok\b' /etc/pam.d/*
       changed_when: false
+      check_mode: false
       failed_when: discovered_pwhistory_use_authtok.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_pwhistory_use_authtok
 
+    - name: "5.3.2.3.3 | PATCH | Ensure pam_pwhistory includes use_authtok | pam-config"
+      when:
+        - suse15cis_use_pam_config
+        - discovered_pwhistory_use_authtok.stdout | length == 0
+      ansible.builtin.command: pam-config -a --pwhistory --pwhistory-use_authtok
+      changed_when: true
+      notify: Update pam-config
+
     - name: "5.3.2.3.3 | PATCH | Ensure pam_pwhistory includes use_authtok | Ensure authtok is set"
-      when: discovered_pwhistory_use_authtok.stdout | length == 0
+      when:
+        - not suse15cis_use_pam_config
+        - discovered_pwhistory_use_authtok.stdout | length == 0
       ansible.builtin.replace:
         path: /etc/pam.d/common-password
-        regexp: '^(\s*password\s+\S+\s+pam_pwhistory\.so\s+(?!.*\buse_authtok\b).+)$'
+        regexp: '^(\s*password\s+(?:\[[^]]*\]|\S+)\s+pam_pwhistory\.so\b(?!.*\buse_authtok\b).*?)[ \t]*$'
         replace: '\1 use_authtok'
-      changed_when: true

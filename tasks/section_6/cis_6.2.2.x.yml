@@ -5,6 +5,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - journald
     - rule_6.2.2.2
@@ -37,6 +38,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - journald
     - rule_6.2.2.3
@@ -66,6 +68,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - journald
     - rule_6.2.2.4

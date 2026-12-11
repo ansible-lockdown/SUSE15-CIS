@@ -1,5 +1,152 @@
 # Changes to SUSE 15 CIS
 
+## CIS Benchmark 2.0.1
+
+## December 2026 - QA fixes
+
+- audit binary syver v0.22.0, goss.yml content unchanged
+- optional syver release signature check (audit_bin_verify_signature)
+- ppc64le and s390x audit binary checksums
+- audit not run in check mode; audit run failures surface
+- PR pipelines merged into lockdown_workflow.yml on pull_request
+- actions.lock and Dependabot added
+- README rendered from the shared template
+- GNOME discovery restored; 1.8.x GDM controls run on desktop hosts
+- suse15cis_desktop_required defaults to suse15cis_gui, GUI hosts keep gdm
+- 1.8.1 removes gdm on GUI hosts when suse15cis_desktop_required is false
+- suse15cis_exclude_unowned_search_path now -path X -o -path Y form
+- journald SystemKeepFree 500M, RuntimeKeepFree 50M
+- 1.1.1.x module unload tolerates in-use and builtin modules, in-use flags a reboot
+- 1.1.1.9 fs_with_cves.sh reports loaded modules, exact lsmod match, exit 99 on review
+- 1.1.1.9 warning only on review result
+- 1.1.2.1.2-1.1.2.1.4 tmpfs /tmp in fstab gets mount options
+- 1.2.1.1 GPG key discovery errors no longer hidden
+- 1.2.1.3 level2 tags
+- 1.2.2.1 package metadata refreshed before update
+- 1.4.2 grub.cfg permissions set only when the file exists
+- 1.5.2 hard core values above 0 commented out
+- 1.6.5 NO-WEAKMAC disables MACs up to 128 bits (mac = -*-128*)
+- 1.6.x crypto policy set again when its module files changed
+- Set Crypto Policy no longer skipped when the policy name is unchanged
+- 1.6.x, 5.1.4-5.1.6 crypto policy changes not reported every run in FIPS mode
+- 1.7.5, 1.7.6 issue file permissions set only when the file exists
+- 1.8.2 gdm dconf db directory created, banner text trimmed
+- 1.8.10 Enable=true commented out in the xdmcp section only
+- 2.1.7 ldap packages openldap2, openldap2_5
+- 2.1.7-2.1.9 server packages removed using SUSE package names
+- 2.1.9 cyrus-imapd package name corrected
+- 2.1.8, 2.1.15 duplicate automation tag removed
+- 2.1.21 X server kept on desktop hosts
+- 3.1.2 wireless drivers set install /bin/false, reboot flagged
+- 3.2.x network protocol modules unloaded, in-use flags a reboot
+- 3.2.1-3.2.3 blacklist.conf owner and group set
+- 4.2.3 loopback rich rules written permanent only, firewalld reloaded
+- 5.1.x sshd settings set on unindented global lines, inserted before the first Include or Match
+- 5.2.2 Defaults !use_pty replaced in sudoers and sudoers.d
+- 5.2.6 timestamp_timeout replace matches negative and spaced values
+- 5.3.2.3.3 pam_pwhistory use_authtok handles bracket controls
+- 5.4.1.1 no_log on shadow reads
+- 5.4.1.1, 5.4.1.2 user module no longer recreates missing homes
+- 5.4.1.5 inactive lock awk matches hashed passwords
+- 5.4.2.1 other UID 0 accounts locked with the user module and warned
+- 5.4.2.2 GID 0 members moved to their own group, not deleted
+- 5.4.2.2 UID 0 and / or /root home accounts warned, not regrouped
+- 5.4.2.2, 5.4.2.3 account names matched exactly
+- 5.4.2.5 root PATH read without sudo; empty and . entries skipped
+- 5.4.2.5 title case matches the benchmark
+- 5.4.2.6 weaker root umask commented out in .bash_profile and .bashrc
+- 5.4.2.7 system accounts selected by UID
+- 5.4.2.7 accounts set to nologin dropped from the interactive user list
+- 5.4.2.8 root and playbook user matched exactly
+- 5.4.3.1 nologin lines in /etc/shells commented out
+- 5.4.3.3 UMASK set with lineinfile; comments no longer rewritten
+- 6.2.1.3 journald rotation comment-out no longer fails when journald.conf exists
+- 6.2.4.1 log file find follows symlinks
+- 6.3.4.2 owner execute bit removed
+- 6.3.4.2-6.3.4.4 every file in the audit log directory, hidden files included
+- 6.3.4.8-6.3.4.10 autrace added to the audit tools
+- 7.1.11 findmnt discovery with benchmark exclusions; sticky bit set per directory
+- 7.1.11 world-writable file fix no longer touches files
+- 7.1.12 unowned file discovery per mount with prune exclusions
+- 7.1.11, 7.1.12 mount filters match the benchmark
+- 7.1.11 files removed during the run tolerated
+- 7.2.4-7.2.6 pwck pipe removed from duplicate checks
+- 7.2.7 duplicate group names read from the group database
+- 7.2.8 missing homes created for interactive users only
+- 7.2.8 ACL and mode tasks skip homes that do not exist
+- 7.2.9 dot file search skipped with no interactive homes
+- 7.2.9 .forward and .rhosts rename named PATCH, paths quoted
+- discovery errors no longer hidden in 5.4.x, 6.3.4 and 7.x
+- check mode skips tasks and handlers whose package is not yet installed
+- prelim interactive user exclusions anchored to the account name
+- prelim UID_MIN discovered before the pre-remediation audit
+- prelim mount facts keep the fstab source, type, options, dump and passno
+- prelim mount debug output fixed
+- mount option handlers keep fstab dump and passno
+- remount_tmp only a busy /tmp is tolerated, tmp.mount errors surface
+- grub update handler failures no longer hidden
+- auditd immutable state read from the kernel
+- auditd rules reload no longer skipped on first run
+- auditd privileged command rules skipped when discovery did not run
+- post initrd rebuilt when its sysctl files differ
+- min_int_uid and suse15cis_pass_inactive_lock_days bridged to the audit
+
+## November 2026 - backlog fixes
+
+- 3.3.x IPv6 settings skipped when the kernel has no IPv6 (addresses https://github.com/ansible-lockdown/SUSE15-CIS/issues/50) - Thank you @mjkgard
+- 1.5.x and 3.3.x sysctl set only the managed key, ignoreerrors removed
+- 3.1.1 and 60-disable_ipv6.conf skipped when the kernel has no IPv6
+- sysctl.d templates use v2 rule IDs, POST gate uses SUSE package procps
+- 1.6.x crypto policy discovered once, modules rebuilt from rule toggles
+- 1.6.3 comments out CRYPTO_POLICY in /etc/sysconfig/ssh
+- 5.1.4-5.1.6 sshd settings applied when the crypto module is already set
+- crypto module assert checks every additional module
+- 2.1.19 handles apache2 and nginx separately
+- 2.3.3.1 chrony OPTIONS -u chrony matched at line start
+- 3.1.2 wireless discovery in shell, built-in drivers skipped
+- 5.3.2.2.4 pam-config honours suse15cis_passwd_complex_option
+- 5.3.2.4.2 pam_unix remember removed from the pam-config backup too
+- 5.3.2.4.4 use_authtok added to files missing it, bracket controls matched
+- 5.4.2.5 root PATH checks in Jinja with a warning
+- 5.4.2.7, 5.4.2.8 and 7.2.2 no longer create missing home directories
+- 7.2.2 loop flattened
+- 6.2.1.4 no longer stops systemd-journald when syslog is rsyslog
+- 6.2.3.x imported before 6.2.3.1.x, rsyslog installed first
+- 6.2.3.4 ForwardToSyslog set in a journald.conf.d drop-in
+- 6.2.4.1 log file classes matched on the file name
+- 6.2.4.1 klog.service UMask drop-in for /var/log/boot.msg
+- prelim UID range always tagged, login.defs fallback to defaults
+- 1.2.1.3 and 7.1.13 named PATCH, duplicate patch and scored tags removed
+- 1.1.1.9 discovery script runs in check mode
+- label-only loop_control removed
+- audit_run_heavy_tests added
+- suse15cis_ipv4_required, web_server_pkgs and web_server_services removed
+- update_audit_template no longer shadowed in vars/main.yml
+- suse15cis_system_is_log_server and suse15cis_rsyslog_ansiblemanaged bridged to the audit
+
+## November 2026 - QA fixes
+
+- prelim playbook user shadow lookup matches the exact user
+- prelim local account asserts skip suse15cis_sudoers_exclude_nopasswd_list users
+- prelim interactive users exclude shells ending in nologin or false
+- ansible_local replaced with ansible_facts['local']
+- suse15cis_tmp_svc defaults to auto, /tmp method discovered in prelim
+- remount_tmp.yml aligned with RHEL10, tmp.mount enabled, busy warning fixed
+- 1.1.1.1-1.1.1.5 install lines in 60-blacklist_fs-<module>.conf mask the vendor files
+- 1.1.2.x.1 partition warnings now fire
+- 1.1.2.3.1-1.1.2.7.1 tagged level2
+- 5.3.2.3.3 use_authtok set by pam-config and reapplied after pam-config --update
+- 5.4.1.2 existing users get password_expire_min
+- 5.4.2.1 UID 0 discovery awk fixed
+- auditd immutable check reads audit.rules, reload and reboot handlers fixed
+- route flush handlers use sysctl -w
+- 98_auditd_exception rules exclude only the listed users
+- force_user_maxdays, force_user_mindays, force_user_warnage passed to the audit
+- automated/manual tags added from the benchmark
+- check_mode: false on read-only discovery tasks
+- unused variables removed
+- README tracking tags and indentation fixed
+
 # Based on CIS v2.0.1
 
 ## September 2026

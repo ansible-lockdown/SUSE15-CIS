@@ -1,21 +1,22 @@
 {{ file_managed_by_ansible }}
 
 # IPv6 Network sysctl
-{% if suse15cis_ipv6_required %}
-{% if suse15cis_rule_3_2_1 %}
+{% if suse15cis_rule_3_3_1 and not suse15cis_is_router and suse15cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
+# CIS 3.3.1
 net.ipv6.conf.all.forwarding = 0
 {% endif %}
-{% if suse15cis_rule_3_3_1 %}
-net.ipv6.conf.all.accept_source_route = 0
-net.ipv6.conf.default.accept_source_route = 0
-{% endif %}
-{% if suse15cis_rule_3_3_2 %}
+{% if suse15cis_rule_3_3_5 and suse15cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
+# CIS 3.3.5
 net.ipv6.conf.all.accept_redirects = 0
 net.ipv6.conf.default.accept_redirects = 0
 {% endif %}
-{% if suse15cis_rule_3_3_9 %}
-# CIS 3.3.9
+{% if suse15cis_rule_3_3_8 and not suse15cis_is_router and suse15cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
+# CIS 3.3.8
+net.ipv6.conf.all.accept_source_route = 0
+net.ipv6.conf.default.accept_source_route = 0
+{% endif %}
+{% if suse15cis_rule_3_3_11 and suse15cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
+# CIS 3.3.11
 net.ipv6.conf.all.accept_ra = 0
 net.ipv6.conf.default.accept_ra = 0
-{% endif %}
 {% endif %}

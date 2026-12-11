@@ -1,6 +1,11 @@
 {{ file_managed_by_ansible }}
-{% if suse15cis_rule_1_5_3 %}
+
 # Kernel sysctl
-# CIS 1.5.3
+{% if suse15cis_rule_1_5_1 %}
+# CIS 1.5.1
 kernel.randomize_va_space = 2
+{% endif %}
+{% if suse15cis_rule_1_5_2 %}
+# CIS 1.5.2
+fs.suid_dumpable = 0
 {% endif %}

@@ -8,6 +8,48 @@
   ansible.builtin.package_facts:
     manager: auto
 
+- name: "PRELIM | AUDIT | Discover GNOME desktop environment"
+  tags: always
+  ansible.builtin.stat:
+    path: /usr/share/gnome/gnome-version.xml
+  register: prelim_gnome_present
+
+- name: "PRELIM | AUDIT | Discover whether the kernel provides IPv6"
+  tags: always
+  ansible.builtin.stat:
+    path: /proc/sys/net/ipv6
+  register: prelim_ipv6_kernel
+
+- name: "PRELIM | AUDIT | Discover interactive UID_MIN and UID_MAX from login.defs"
+  tags: always
+  block:
+    - name: "PRELIM | AUDIT | Capture UID_MIN information from login.defs"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -w "^UID_MIN" /etc/login.defs | awk '{print $NF}'
+      changed_when: false
+      failed_when: prelim_uid_min_id.rc not in [ 0, 1 ]
+      check_mode: false
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: prelim_uid_min_id
+
+    - name: "PRELIM | AUDIT | Capture UID_MAX information from login.defs"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -w "^UID_MAX" /etc/login.defs | awk '{print $NF}'
+      changed_when: false
+      failed_when: prelim_uid_max_id.rc not in [ 0, 1 ]
+      check_mode: false
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: prelim_uid_max_id
+
+    - name: "PRELIM | AUDIT | Set_facts for interactive uid/gid"
+      ansible.builtin.set_fact:
+        min_int_uid: "{{ prelim_uid_min_id.stdout | default(min_int_uid, true) }}"
+        max_int_uid: "{{ prelim_uid_max_id.stdout | default(max_int_uid, true) }}"
+
 - name: "PRELIM | Include pre-remediation audit tasks"
   when: run_audit or audit_only
   tags: run_audit
@@ -17,10 +59,17 @@
   tags: always
   ansible.builtin.shell: |
     set -o pipefail
-    grep -E -v '^(root|halt|sync|shutdown)' /etc/passwd | awk -F: '(!index($7, "sbin/nologin") && $7 != "/bin/nologin" && $7 != "/bin/false" && $7 != "/dev/null") { print $1":"$3":"$6 }'
+    grep -E -v '^(root|halt|sync|shutdown):' /etc/passwd | awk -F: '($7 !~ /(nologin|false)$/ && $7 != "/dev/null") { print $1":"$3":"$6 }'
   changed_when: false
   check_mode: false
+  args:
+    executable: "{{ suse15cis_shell_executable }}"
   register: prelim_interactive_users_raw
+
+- name: "PRELIM | AUDIT | Interactive Users (initialise)"
+  tags: always
+  ansible.builtin.set_fact:
+    prelim_interactive_users: []
 
 - name: "PRELIM | AUDIT | Interactive Users (reformat)"
   tags: always
@@ -32,7 +81,7 @@
   tags: always
   ansible.builtin.shell: |
       set -o pipefail
-      grep -E -v '^(root|halt|sync|shutdown)' /etc/passwd | awk -F: '(!index($7, "sbin/nologin") && $7 != "/bin/nologin" && $7 != "/bin/false" && $7 != "/dev/null") { print $6 }'
+      grep -E -v '^(root|halt|sync|shutdown):' /etc/passwd | awk -F: '($7 !~ /(nologin|false)$/ && $7 != "/dev/null") { print $6 }'
   changed_when: false
   check_mode: false
   args:
@@ -57,20 +106,54 @@
         executable: "{{ suse15cis_shell_executable }}"
       register: prelim_mount_output
 
+    - name: PRELIM | AUDIT | Section 1.1 | Retrieve mount options - read fstab entries
+      ansible.builtin.command: awk '$1 !~ /^#/ && NF >= 4 {print $1, $2, $3, $4, $5 + 0, $6 + 0}' /etc/fstab
+      changed_when: false
+      check_mode: false
+      register: prelim_fstab_entries
+
     - name: PRELIM | AUDIT | Section 1.1 | Retrieve mount options - build fact  # This is inherited and used in mountpoints tasks
       ansible.builtin.set_fact:
         prelim_mount_point_fs_and_options: >-
+          {%- set fstab = {} -%}
+          {%- for line in prelim_fstab_entries.stdout_lines -%}
+          {%- set f = line.split() -%}
+          {%- set _ = fstab.update({f[1]: {'src': f[0], 'fs_type': f[2], 'options': f[3].split(','), 'dump': f[4], 'passno': f[5]}}) -%}
+          {%- endfor -%}
           {%- set prelim_mount_point_fs_and_options = {} -%}
           {%- for line in prelim_mount_output.stdout_lines -%}
           {%- set fields = line.split() -%}
-          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': fields[0], 'fs_type': fields[2], 'original_options': fields[3][1:-1].split(','), 'options': fields[3][1:-1].split(',')}}) -%}
+          {%- set kernel_options = fields[3][1:-1].split(',') -%}
+          {%- if fields[1] in fstab -%}
+          {%- set entry = fstab[fields[1]] -%}
+          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': entry['src'], 'fs_type': entry['fs_type'], 'dump': entry['dump'], 'passno': entry['passno'], 'original_options': kernel_options | intersect(entry['options']), 'options': entry['options']}}) -%}
+          {%- else -%}
+          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': fields[0], 'fs_type': fields[2], 'dump': '0', 'passno': '0', 'original_options': kernel_options, 'options': kernel_options}}) -%}
+          {%- endif -%}
           {%- endfor -%}
           {{ prelim_mount_point_fs_and_options }}
 
     - name: "PRELIM | AUDIT | Debug of mount variables to assist in troubleshooting"
       when: suse15cis_debug_mount_data
       ansible.builtin.debug:
-        msg: "{{ ['Output of mounts variables used for debug!!'] + prelim_mount_point_fs_and_options }}"
+        msg: "{{ prelim_mount_point_fs_and_options }}"
+
+- name: "PRELIM | AUDIT | Section 1.1.2.1 | Discover how /tmp is mounted"
+  when: suse15cis_tmp_svc == 'auto'
+  tags: always
+  ansible.builtin.systemd_service:
+    name: tmp.mount
+  check_mode: false
+  register: prelim_tmp_mount_source
+
+- name: "PRELIM | AUDIT | Section 1.1.2.1 | Set /tmp management method"
+  tags: always
+  ansible.builtin.set_fact:
+    prelim_tmp_svc: >-
+      {{ ((prelim_tmp_mount_source.status | default({})).ActiveState | default('') == 'active' and
+          (prelim_tmp_mount_source.status | default({})).SourcePath | default('') != '/etc/fstab')
+         if suse15cis_tmp_svc == 'auto'
+         else suse15cis_tmp_svc | bool }}
 
 - name: PRELIM | PATCH | Ensure cron is installed
   when: suse15cis_rule_2_4_1_1 or
@@ -104,6 +187,8 @@
     group: root
     mode: 'u-x,go-rwx'
     state: touch
+    modification_time: preserve
+    access_time: preserve
 
 - name: "PRELIM | PATCH | Create pwquality directory"
   when: not suse15cis_use_pam_config
@@ -119,37 +204,8 @@
     pattern: pwquality*
   register: prelim_pwquality_files
 
-- name: "PRELIM | AUDIT | Discover Interactive UID MIN and MIN from logins.def"
-  block:
-    - name: "PRELIM | AUDIT | Capture UID_MIN information from logins.def"
-      ansible.builtin.shell: |
-        set -o pipefail
-        grep -w "^UID_MIN" /etc/login.defs | awk '{print $NF}'
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      args:
-        executable: "{{ suse15cis_shell_executable }}"
-      register: prelim_uid_min_id
-
-    - name: "PRELIM | AUDIT | Capture UID_MAX information from logins.def"
-      ansible.builtin.shell: |
-        set -o pipefail
-        grep -w "^UID_MAX" /etc/login.defs | awk '{print $NF}'
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      args:
-        executable: "{{ suse15cis_shell_executable }}"
-      register: prelim_uid_max_id
-
-    - name: "PRELIM | AUDIT | Set_facts for interactive uid/gid"
-      ansible.builtin.set_fact:
-        min_int_uid: "{{ prelim_uid_min_id.stdout }}"
-        max_int_uid: "{{ prelim_uid_max_id.stdout }}"
-
-- name: "PRELIM | AUDIT | 6.2.2.x | Find journald conf files"
-  when: suse15cis_rule_6_2_2_2 or suse15cis_rule_6_2_2_3 or suse15cis_rule_6_2_2_4
+- name: "PRELIM | AUDIT | 6.2.2.x and 6.2.3.4 | Find journald conf files"
+  when: suse15cis_rule_6_2_2_2 or suse15cis_rule_6_2_2_3 or suse15cis_rule_6_2_2_4 or suse15cis_rule_6_2_3_4
   tags: always
   ansible.builtin.find:
     paths: /etc/systemd/journald.conf.d
