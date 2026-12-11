@@ -18,15 +18,15 @@
   ansible.builtin.import_tasks:
     file: cis_6.2.2.x.yml
 
-- name: "SECTION | 6.2.3.1.x | Configure rsyslog remote"
-  when: suse15cis_syslog == 'rsyslog'
-  ansible.builtin.import_tasks:
-    file: cis_6.2.3.1.x.yml
-
 - name: "SECTION | 6.2.3 | Configure rsyslog"
   when: suse15cis_syslog == 'rsyslog'
   ansible.builtin.import_tasks:
     file: cis_6.2.3.x.yml
+
+- name: "SECTION | 6.2.3.1.x | Configure rsyslog remote"
+  when: suse15cis_syslog == 'rsyslog'
+  ansible.builtin.import_tasks:
+    file: cis_6.2.3.1.x.yml
 
 - name: "SECTION | 6.2.4.1 | Configure Logfiles"
   ansible.builtin.import_tasks:
@@ -37,6 +37,7 @@
     file: cis_6.3.1.x.yml
 
 - name: "SECTION | 6.3.2 | Configure Data Retention"
+  when: not ansible_check_mode or 'audit' in ansible_facts['packages']
   ansible.builtin.import_tasks:
     file: cis_6.3.2.x.yml
 
@@ -45,5 +46,6 @@
     file: cis_6.3.3.x.yml
 
 - name: "SECTION | 6.3.4 | Configure auditd File Access"
+  when: not ansible_check_mode or 'audit' in ansible_facts['packages']
   ansible.builtin.import_tasks:
     file: cis_6.3.4.x.yml

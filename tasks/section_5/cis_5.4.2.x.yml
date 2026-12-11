@@ -1,12 +1,11 @@
 ---
 
 - name: "5.4.2.1 | PATCH | Ensure root is the only UID 0 account"
-  when:
-    - suse15cis_rule_5_4_2_1
-    - suse15cis_disruption_high
+  when: suse15cis_rule_5_4_2_1
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - accounts
     - users
@@ -17,25 +16,39 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: 5.4.2.1 | PATCH | Ensure root is the only UID 0 account | Get accounts with uid 0
+    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | Get accounts with uid 0"
       ansible.builtin.shell: |
         set -o pipefail
-        cat /etc/passwd | awk -F: '($3 == 0 && $1 != \"root\") {i++;print $1 } END {exit i}'
+        awk -F: '($3 == 0 && $1 != "root") {print $1}' /etc/passwd
       changed_when: false
-      failed_when: false
       check_mode: false
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_uid_zero_accounts_except_root
 
-    - name: 5.4.2.1 | PATCH | Ensure root is the only UID 0 account
+    - name: "5.4.2.1 | PATCH | Ensure root is the only UID 0 account | Lock other UID 0 accounts"
       when:
-        - discovered_uid_zero_accounts_except_root is defined
-        - discovered_uid_zero_accounts_except_root.stdout | length > 0
-      ansible.builtin.command: passwd -l {{ item }}
-      changed_when: false
-      failed_when: false
+        - suse15cis_disruption_high
+        - discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password_lock: true
+        create_home: false
       loop: "{{ discovered_uid_zero_accounts_except_root.stdout_lines }}"
+
+    - name: "5.4.2.1 | WARN | Ensure root is the only UID 0 account | Warn on other UID 0 accounts"
+      when: discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! These accounts have UID 0{{ ' and have been locked' if suse15cis_disruption_high else '' }}, remove them or assign a new UID"
+          - "{{ discovered_uid_zero_accounts_except_root.stdout_lines }}"
+
+    - name: "5.4.2.1 | WARN | Ensure root is the only UID 0 account | warn_count"
+      when: discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "5.4.2.1"
 
 - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account"
   when:
@@ -44,6 +57,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_5.4.2.2
     - user
@@ -57,28 +71,69 @@
     - name: "5.4.2.2 | AUDIT | Ensure root is the only GID 0 account | Get members of gid 0"
       ansible.builtin.shell: |
         set -o pipefail
-        awk -F: '($1 !~ /^(sync|shutdown|halt|operator)/ && $4=="0") {print $1}' /etc/passwd | grep -wv 'root'
+        awk -F: '($1 !~ /^(root|sync|shutdown|halt|operator)$/ && $4=="0" && $3!="0" && $6 !~ /^\/(root\/?)?$/) {print $1}' /etc/passwd
       changed_when: false
+      check_mode: false
       failed_when: discovered_gid0_members.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_gid0_members
 
-    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Remove users not root from gid 0"
-      when:
-        - discovered_gid0_members is defined
-        - discovered_gid0_members.stdout | length > 0
-      ansible.builtin.user:
-        name: "{{ item }}"
-        group: root
-        state: absent
-      loop: "{{ discovered_gid0_members.stdout_lines }}"
+    - name: "5.4.2.2 | AUDIT | Ensure root is the only GID 0 account | Get gid 0 members left for manual review"
+      ansible.builtin.shell: |
+        set -o pipefail
+        awk -F: '($1 !~ /^(root|sync|shutdown|halt|operator)$/ && $4=="0" && ($3=="0" || $6 ~ /^\/(root\/?)?$/)) {print $1}' /etc/passwd
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_gid0_members_manual.rc not in [ 0, 1 ]
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: discovered_gid0_members_manual
+
+    - name: "5.4.2.2 | WARN | Ensure root is the only GID 0 account | Warning for members left in gid 0"
+      when: discovered_gid0_members_manual.stdout | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! These accounts have UID 0 or home / or /root and are left in GID 0 - changing their primary group would regroup the files under that home. Please resolve manually"
+          - "{{ discovered_gid0_members_manual.stdout_lines }}"
+
+    - name: "5.4.2.2 | WARN | Ensure root is the only GID 0 account | warn_count"
+      when: discovered_gid0_members_manual.stdout | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "5.4.2.2"
+
+    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move users not root out of gid 0"
+      when: discovered_gid0_members.stdout | length > 0
+      block:
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Create a group for each user"
+          ansible.builtin.group:
+            name: "{{ item }}"
+            state: present
+          loop: "{{ discovered_gid0_members.stdout_lines }}"
+          register: discovered_gid0_member_groups
+
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move each user to its own primary group"
+          when: not (ansible_check_mode and item.changed)
+          ansible.builtin.user:
+            name: "{{ item.item }}"
+            group: "{{ item.item }}"
+            create_home: false
+          loop: "{{ discovered_gid0_member_groups.results }}"
+          register: discovered_gid0_members_moved
+
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Refresh the captured passwd data"
+          when: discovered_gid0_members_moved.results | default([]) | selectattr('changed', 'defined') | selectattr('changed') | list | length > 0
+          ansible.builtin.include_tasks:
+            file: parse_etc_password.yml
 
 - name: "5.4.2.3 | AUDIT | Ensure group root is the only GID 0 group"
   when: suse15cis_rule_5_4_2_3
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - audit
     - rule_5.4.2.3
     - user
@@ -92,8 +147,9 @@
     - name: "5.4.2.3 | AUDIT | Ensure group root is the only GID 0 group | Get groups with gid 0"
       ansible.builtin.shell: |
         set -o pipefail
-        awk -F: '$3=="0"{print $1}' /etc/group | grep -vw 'root'
+        awk -F: '($3=="0" && $1!="root") {print $1}' /etc/group
       changed_when: false
+      check_mode: false
       failed_when: discovered_gid0_groups.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
@@ -122,17 +178,19 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - shadow_suite
     - rule_5.4.2.4
   ansible.builtin.debug:
     msg: "This is set as an assert in tasks/main"
 
-- name: "5.4.2.5 | PATCH | Ensure root path Integrity"
+- name: "5.4.2.5 | PATCH | Ensure root path integrity"
   when: suse15cis_rule_5_4_2_5
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - paths
     - rule_5.4.2.5
@@ -142,69 +200,70 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Get root paths"
+    - name: "5.4.2.5 | AUDIT | Ensure root path integrity | Get root paths"
       ansible.builtin.shell: |
         set -o pipefail
-        sudo -Hiu root env | grep '^PATH' | cut -d= -f2
+        { sudo -Hiu root env 2>/dev/null || env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash bash -lc env; } | grep '^PATH=' | cut -d= -f2
       changed_when: false
-      failed_when: false
+      check_mode: false
+      failed_when: discovered_root_paths.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_root_paths
 
-    - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Get root paths"
+    - name: "5.4.2.5 | AUDIT | Ensure root path integrity | Split root paths"
       when: discovered_root_paths is defined
       ansible.builtin.shell: |
         set -o pipefail
-        sudo -Hiu root env | grep '^PATH' | cut -d= -f2 | tr ":" "\n"
+        { sudo -Hiu root env 2>/dev/null || env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash bash -lc env; } | grep '^PATH=' | cut -d= -f2 | tr ":" "\n"
       changed_when: false
-      failed_when: false
+      check_mode: false
+      failed_when: discovered_root_paths_split.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_root_paths_split
 
-    - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Set fact"
+    - name: "5.4.2.5 | AUDIT | Ensure root path integrity | Set fact"
       when: discovered_root_paths is defined
       ansible.builtin.set_fact:
         root_paths: "{{ discovered_root_paths.stdout }}"
 
-    - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Check for empty dirs"
-      when: discovered_root_paths is defined
-      ansible.builtin.shell: |
-        set -o pipefail
-        echo {{ root_paths }} | grep -q "::" && echo "roots path contains a empty directory (::)"
-      changed_when: false
-      failed_when: discovered_root_path_empty_dir.rc not in [ 0, 1 ]
-      args:
-        executable: "{{ suse15cis_shell_executable }}"
-      register: discovered_root_path_empty_dir
+    - name: "5.4.2.5 | AUDIT | Ensure root path integrity | Check for empty, trailing and current directory entries"
+      when: discovered_root_paths.stdout is defined
+      ansible.builtin.set_fact:
+        discovered_root_path_issues: "{{ (['root PATH contains an empty directory (::)'] if '::' in root_paths else []) + (['root PATH contains a trailing (:)'] if root_paths is match('.*:$') else []) + (['root PATH contains the current working directory (.)'] if '.' in root_paths.split(':') else []) }}"
 
-    - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Check for trailing ':'"
-      when: discovered_root_paths is defined
-      ansible.builtin.shell: |
-        set -o pipefail
-        {{ root_paths }} | cut -d= -f2 | grep -q ":$" && echo "roots path contains a trailing (:)"
-      changed_when: false
-      failed_when: discovered_root_path_trailing_colon.rc not in [ 0, 1 ]
-      args:
-        executable: "{{ suse15cis_shell_executable }}"
-      register: discovered_root_path_trailing_colon
+    - name: "5.4.2.5 | WARN | Ensure root path integrity | Warn on PATH entries"
+      when:
+        - discovered_root_path_issues is defined
+        - discovered_root_path_issues | length > 0
+      ansible.builtin.debug:
+        msg: "{{ ['Warning!! Review the root PATH; these entries need removing manually:'] + discovered_root_path_issues }}"
+
+    - name: "5.4.2.5 | WARN | Ensure root path integrity | Capture warning"
+      when:
+        - discovered_root_path_issues is defined
+        - discovered_root_path_issues | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: '5.4.2.5'
 
     - name: "5.4.2.5 | AUDIT | Ensure root PATH Integrity | Check for owner and permissions"
       when: discovered_root_paths is defined
       block:
-        - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Check for owner and permissions"
+        - name: "5.4.2.5 | AUDIT | Ensure root path integrity | Check for owner and permissions"
           ansible.builtin.stat:
             path: "{{ item }}"
-          loop: "{{ discovered_root_paths_split.stdout_lines }}"
+          loop: "{{ discovered_root_paths_split.stdout_lines | reject('in', ['', '.']) | list }}"
           register: discovered_root_path_perms
 
-        - name: "5.4.2.5 | AUDIT | Ensure root path Integrity | Set permissions"
+        - name: "5.4.2.5 | PATCH | Ensure root path integrity | Set permissions"
           when:
             - item.stat.exists
             - item.stat.isdir
             - item.stat.pw_name != 'root' or item.stat.gr_name != 'root' or item.stat.woth or item.stat.wgrp
-            - (item != 'root') and (not suse15cis_uses_root)
+            - not suse15cis_uses_root
           ansible.builtin.file:
             path: "{{ item.stat.path }}"
             state: directory
@@ -213,36 +272,56 @@
             mode: 'u+rwx,go-w'
             follow: false
           loop: "{{ discovered_root_path_perms.results }}"
-          loop_control:
-            label: "{{ item }}"
 
 - name: "5.4.2.6 | PATCH | Ensure root user umask is configured"
   when: suse15cis_rule_5_4_2_6
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - shadow_suite
     - rule_5.4.2.6
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.lineinfile:
-    path: /root/.bash_profile
-    regexp: \s*umask
-    line: "umask {{ suse15cis_root_umask }}"
-    create: true
-    mode: 'g-wx,o-rwx'
+  block:
+    - name: "5.4.2.6 | AUDIT | Ensure root user umask is configured | Check root shell files"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /root/.bash_profile
+        - /root/.bashrc
+      register: discovered_root_shell_files
+
+    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Comment out umask less restrictive than 0027"
+      when: item.stat.exists
+      ansible.builtin.replace:
+        path: "{{ item.stat.path }}"
+        regexp: '(?i)^([ \t]*umask[ \t]+((\d{1,2}(\d[^7]|[^2-7]\d)\b)|(u=[rwx]{1,3},)?(((g=[rx]?[rx]?w[rx]?[rx]?\b)(,o=[rwx]{1,3})?)|((g=[wrx]{1,3},)?o=[wrx]{1,3}\b))).*)$'
+        replace: '# \1'
+      loop: "{{ discovered_root_shell_files.results }}"
+
+    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Set umask"
+      ansible.builtin.lineinfile:
+        path: /root/.bash_profile
+        regexp: '^\s*umask\s'
+        line: "umask {{ suse15cis_root_umask }}"
+        create: true
+        mode: 'g-wx,o-rwx'
 
 - name: "5.4.2.7 | PATCH | Ensure system accounts do not have a valid login shell"
   when:
     - suse15cis_rule_5_4_2_7
-    - "item.id not in prelim_interactive_users | map(attribute='username')"
-    - "item.id not in suse15cis_system_users_shell"
-    - "'root' not in item.id"
     - suse15cis_disruption_high
+    - (item.uid | int < min_int_uid | int) or (item.uid | int == 65534)
+    - item.id not in ['root', 'halt', 'sync', 'shutdown', 'nfsnobody']
+    - item.id not in suse15cis_system_users_shell
+    - item.id != suse15cis_playbook_user
+    - item.shell is not search('(nologin|false)$')
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - shadow_suite
     - rule_5.4.2.7
@@ -253,20 +332,36 @@
   ansible.builtin.user:
     name: "{{ item.id }}"
     shell: /usr/sbin/nologin
+    create_home: false
   loop: "{{ prelim_captured_passwd_data }}"
-  loop_control:
-    label: "{{ item.id }}"
+  register: discovered_system_accounts_set_nologin
+
+- name: "5.4.2.7 | PATCH | Ensure system accounts do not have a valid login shell | Drop accounts set to nologin from the interactive user list"
+  when:
+    - suse15cis_rule_5_4_2_7
+    - suse15cis_disruption_high
+    - discovered_system_accounts_set_nologin.results | default([]) | selectattr('changed', 'defined') | selectattr('changed') | list | length > 0
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - shadow_suite
+    - rule_5.4.2.7
+  ansible.builtin.set_fact:
+    prelim_interactive_users: "{{ prelim_interactive_users | default([]) | rejectattr('username', 'in', discovered_system_accounts_set_nologin.results | selectattr('changed', 'defined') | selectattr('changed') | map(attribute='item.id') | list) | list }}"
 
 - name: "5.4.2.8 | PATCH | Ensure accounts without a valid login shell are locked | Lock accounts"
   when:
     - suse15cis_rule_5_4_2_8
     - suse15cis_disruption_high
-    - "item.id not in prelim_interactive_users | map(attribute='username')"
-    - "'root' not in item.id"
-    - "suse15cis_playbook_user not in item.id"
+    - item.id not in prelim_interactive_users | default([]) | map(attribute='username') | list
+    - item.id != 'root'
+    - item.id != suse15cis_playbook_user
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - shadow_suite
     - rule_5.4.2.8
@@ -277,6 +372,5 @@
   ansible.builtin.user:
     name: "{{ item.id }}"
     password_lock: true
+    create_home: false
   loop: "{{ prelim_captured_passwd_data }}"
-  loop_control:
-    label: "{{ item.id }}"

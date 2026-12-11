@@ -8,6 +8,7 @@
   tags:
     - level1-server
     - level2-workstation
+    - automated
     - patch
     - rule_2.1.1
     - NIST800-53R5_SI-3
@@ -37,6 +38,7 @@
   tags:
     - level1-server
     - level2-workstation
+    - automated
     - patch
     - avahi
     - rule_2.1.2
@@ -69,6 +71,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - dhcp
     - rule_2.1.3
@@ -101,6 +104,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - dns
     - rule_2.1.4
@@ -133,6 +137,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - dns
     - rule_2.1.5
@@ -165,6 +170,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - samba
     - rule_2.1.6
@@ -198,6 +204,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - ldap
     - rule_2.1.7
@@ -205,7 +212,6 @@
   block:
     - name: "2.1.7 | PATCH | Ensure ldap server services are not in use | Remove package"
       when:
-        - "'slapd' in ansible_facts['packages']"
         - not suse15cis_ldap_server
         - not suse15cis_ldap_mask
       ansible.builtin.package:
@@ -231,7 +237,7 @@
   tags:
     - level1-server
     - level1-workstation
-    - automation
+    - automated
     - patch
     - ftp
     - rule_2.1.8
@@ -239,7 +245,6 @@
   block:
     - name: "2.1.8 | PATCH | Ensure ftp server services are not in use | Remove package"
       when:
-        - "'vsftp' in ansible_facts['packages']"
         - not suse15cis_ftp_server
         - not suse15cis_ftp_mask
       ansible.builtin.package:
@@ -265,6 +270,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - dovecot
     - imap
@@ -274,7 +280,6 @@
   block:
     - name: "2.1.9 | PATCH | Ensure message access server services are not in use | Remove package"
       when:
-        - "'dovecot-pop3d' in ansible_facts['packages'] or 'dovecot-imapd' in ansible_facts['packages']"
         - not suse15cis_message_server
         - not suse15cis_message_mask
       ansible.builtin.package:
@@ -300,6 +305,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - nfs
     - services
@@ -334,6 +340,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - nis
     - rule_2.1.11
@@ -366,6 +373,7 @@
   when: suse15cis_rule_2_1_12
   tags:
     - level1-server
+    - automated
     - patch
     - cups
     - rule_2.1.12
@@ -398,6 +406,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rpc
     - rule_2.1.13
@@ -431,6 +440,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rsync
     - rule_2.1.14
@@ -463,7 +473,7 @@
   tags:
     - level1-server
     - level1-workstation
-    - automation
+    - automated
     - patch
     - snmp
     - rule_2.1.15
@@ -496,6 +506,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - telnet
     - rule_2.1.16
@@ -528,6 +539,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - tftp
     - rule_2.1.17
@@ -560,6 +572,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - squid
     - rule_2.1.18
@@ -592,6 +605,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - httpd
     - nginx
@@ -599,25 +613,44 @@
     - rule_2.1.19
     - NIST800-53R5_CM-7
   block:
-    - name: "2.1.19 | PATCH | Ensure web server services are not in use | remove packages"
+    - name: "2.1.19 | PATCH | Ensure web server services are not in use | remove apache2"
       when:
         - not suse15cis_apache2_server
         - not suse15cis_apache2_mask
       ansible.builtin.package:
-        name: "{{ web_server_pkgs }}"
+        name: apache2
         state: absent
 
-    - name: "2.1.19 | PATCH | Ensure web server services are not in use | mask services"
+    - name: "2.1.19 | PATCH | Ensure web server services are not in use | mask apache2"
       when:
         - not suse15cis_apache2_server
         - suse15cis_apache2_mask
         - "'apache2' in ansible_facts['packages']"
       ansible.builtin.systemd:
-        name: "{{ item }}"
-        enabled: "{{ ('apache2' in ansible_facts['packages']) | ternary(false, omit) }}"
-        state: "{{ ('apache2' in ansible_facts['packages']) | ternary('stopped', omit) }}"
+        name: apache2.service
+        enabled: false
+        state: stopped
         masked: true
-      loop: "{{ web_server_services }}"
+      notify: Systemd_daemon_reload
+
+    - name: "2.1.19 | PATCH | Ensure web server services are not in use | remove nginx"
+      when:
+        - not suse15cis_nginx_server
+        - not suse15cis_nginx_mask
+      ansible.builtin.package:
+        name: nginx
+        state: absent
+
+    - name: "2.1.19 | PATCH | Ensure web server services are not in use | mask nginx"
+      when:
+        - not suse15cis_nginx_server
+        - suse15cis_nginx_mask
+        - "'nginx' in ansible_facts['packages']"
+      ansible.builtin.systemd:
+        name: nginx.service
+        enabled: false
+        state: stopped
+        masked: true
       notify: Systemd_daemon_reload
 
 - name: "2.1.20 | PATCH | Ensure xinetd services are not in use"
@@ -625,6 +658,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - xinetd
     - rule_2.1.20
@@ -655,9 +689,11 @@
 - name: "2.1.21 | PATCH | Ensure X window server services are not in use"
   when:
     - not suse15cis_xwindow_server
+    - not suse15cis_gui
     - suse15cis_rule_2_1_21
   tags:
     - level2-server
+    - automated
     - patch
     - xwindow
     - rule_2.1.21
@@ -673,6 +709,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - mail
     - rule_2.1.22
@@ -729,6 +766,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - manual
     - audit
     - services
     - rule_2.1.23

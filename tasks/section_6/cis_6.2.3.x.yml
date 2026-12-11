@@ -5,6 +5,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rsyslog
     - rule_6.2.3.2
@@ -16,10 +17,13 @@
     state: present
 
 - name: "6.2.3.3 | PATCH | Ensure rsyslog service is enabled and active"
-  when: suse15cis_rule_6_2_3_3
+  when:
+    - suse15cis_rule_6_2_3_3
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rsyslog
     - rule_6.2.3.3
@@ -36,6 +40,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_6.2.3.4
     - NIST800-53R5_AC-3
@@ -43,17 +48,40 @@
     - NIST800-53R5_AU-4
     - NIST800-53R5_AU-12
     - NIST800-53R5_MP-2
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/journald.conf
-    regexp: "^#ForwardToSyslog=|^ForwardToSyslog="
-    line: ForwardToSyslog=yes
-  notify: Restart rsyslog
+  notify: Restart journald
+  block:
+    - name: "6.2.3.4 | PATCH | Ensure journald is configured to send logs to rsyslog | Ensure drop-in directory exists"
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: 'go-w'
+
+    - name: "6.2.3.4 | PATCH | Ensure journald is configured to send logs to rsyslog | Add file"
+      ansible.builtin.template:
+        src: etc/systemd/journald.conf.d/forwardtosyslog.conf.j2
+        dest: "/etc/systemd/journald.conf.d/{{ suse15cis_journald_forwardsyslog }}"
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.2.3.4 | PATCH | Ensure journald is configured to send logs to rsyslog | comment out current entries"
+      when: "suse15cis_journald_forwardsyslog not in item.path"
+      ansible.builtin.replace:
+        path: "{{ item.path }}"
+        regexp: (?i)^(\s*ForwardToSyslog)
+        replace: "#\\1"
+      loop: "{{ prelim_journald_conf_files.files | default([]) }}"
 
 - name: "6.2.3.5 | PATCH | Ensure rsyslog log file creation mode is configured"
-  when: suse15cis_rule_6_2_3_5
+  when:
+    - suse15cis_rule_6_2_3_5
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rsyslog
     - rule_6.2.3.5
@@ -67,10 +95,13 @@
   notify: Restart rsyslog
 
 - name: "6.2.3.6 | PATCH | Ensure rsyslog logging is configured"
-  when: suse15cis_rule_6_2_3_6
+  when:
+    - suse15cis_rule_6_2_3_6
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - manual
     - patch
     - rsyslog
     - rule_6.2.3.6
@@ -190,6 +221,7 @@
         state: present
 
     - name: "6.2.3.7 | PATCH | Ensure rsyslog logrotate is configured | scheduled"
+      when: not ansible_check_mode or 'logrotate' in ansible_facts['packages']
       ansible.builtin.systemd:
         name: logrotate.timer
         state: started

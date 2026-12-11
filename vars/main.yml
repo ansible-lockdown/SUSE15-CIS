@@ -16,9 +16,6 @@ min_ansible_version: 2.16.1
 # Set a default variable for if running in a container environment. This can be overridden by setting to true in the inventory or playbook dynamic discovery.
 system_is_container: false
 
-# Default setting on whether to update the audit template or not. This is used in multiple controls and can be overridden if needed.
-update_audit_template: false
-
 # Default setting so changes do not require a reboot unless value is dynamically changed.
 change_requires_reboot: false
 
@@ -80,7 +77,7 @@ samba_services:
   - smb.service
 
 ldap_pkgs:
-  - openldap2-client
+  - openldap2
   - openldap2_5
 ldap_services:
   - slapd.service
@@ -92,7 +89,7 @@ ftp_services:
 
 messaging_pkgs:
   - dovecot
-  - cyrus-impad
+  - cyrus-imapd
 messaging_services:
   - dovecot.service
   - dovecot.socket
@@ -106,7 +103,7 @@ nfs_services:
 nis_pkgs:
   - ypserv
 nis_services:
-  - yserv.services
+  - ypserv.service
 
 print_pkgs:
   - cups
@@ -147,14 +144,6 @@ web_proxy_pkgs:
 web_proxy_services:
   - squid.service
 
-web_server_pkgs:
-  - httpd
-  - nginx
-web_server_services:
-  - httpd.socket
-  - httpd.service
-  - nginx.service
-
 xinetd_pkgs:
   - xinetd
 xinetd_services:
@@ -171,6 +160,7 @@ auditd_binaries:
   - /usr/sbin/auditctl
   - /usr/sbin/aureport
   - /usr/sbin/ausearch
+  - /usr/sbin/autrace
   - /usr/sbin/auditd
   - /usr/sbin/augenrules
 

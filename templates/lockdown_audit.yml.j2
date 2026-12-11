@@ -23,7 +23,7 @@ suse15cis_level_1: {{ suse15cis_level_1 }}
 suse15cis_level_2: {{ suse15cis_level_2 }}
 
 # to enable rules that may have IO impact on a system e.g. full filesystem scans or CPU heavy
-run_heavy_tests: true
+run_heavy_tests: {{ audit_run_heavy_tests }}
 
 suse15cis_set_boot_pass: {{ suse15cis_set_boot_pass }}
 
@@ -559,10 +559,6 @@ suse15cis_time_servers:
 # are skipped.
 suse15cis_is_router: {{ suse15cis_is_router }}
 
-## IPv4 requirement toggle
-# This variable governs whether ipv4 is enabled or disabled.
-suse15cis_ipv4_required: {{ suse15cis_ipv4_required }}
-
 ## IPv6 requirement toggle
 # This variable governs whether ipv6 is enabled or disabled.
 suse15cis_ipv6_required: {{ suse15cis_ipv6_required }}
@@ -659,8 +655,11 @@ suse15cis_use_pam_config: {{ suse15cis_use_pam_config }}
 
 # 5.4.1.x login.defs password settings
 suse15cis_pass_max_days: {{ suse15cis_pass_max_days }}
+suse15cis_force_user_maxdays: {{ suse15cis_force_user_maxdays }}
 suse15cis_pass_min_days: {{ suse15cis_pass_min_days }}
+suse15cis_force_user_mindays: {{ suse15cis_force_user_mindays }}
 suse15cis_pass_warn_age: {{ suse15cis_pass_warn_age }}
+suse15cis_force_user_warnage: {{ suse15cis_force_user_warnage }}
 
 ##
 ## Section 6 Control Variables
@@ -759,6 +758,13 @@ suse15cis_journald_maxfilesec: {{ suse15cis_journald_maxfilesec }}
 ## Set if host is a logserver
 suse15cis_remote_log_server: {{ suse15cis_remote_log_server }}
 
+## Controls 6.2.2.1.x - Whether the system is a log server; when true it may receive logs from remote clients and 6.2.2.1.x are skipped
+suse15cis_system_is_log_server: {{ suse15cis_system_is_log_server }}
+
+## Control 6.2.3.6 - Ensure rsyslog logging is configured
+# Whether the role manages the mail, news and misc logging rules in /etc/rsyslog.conf; when false 6.2.3.6 is skipped
+suse15cis_rsyslog_ansiblemanaged: {{ suse15cis_rsyslog_ansiblemanaged }}
+
 ## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable configures the value of the 'target' parameter to be configured when enabling
 # forwarding syslog messages to a remote log server, thus configuring the actual FQDN/IP address of the
@@ -832,3 +838,9 @@ suse15cis_journald_forwardsyslog: '{{ suse15cis_journald_forwardsyslog }}'
 
 # 6.2.2.3 and 6.2.2.4
 suse15cis_journald_storage: '{{ suse15cis_journald_storage }}'
+
+# UID_MIN discovered from /etc/login.defs (audit-rule auid tests)
+min_int_uid: {{ min_int_uid }}
+
+# 5.4.1.5 inactive password lock days
+suse15cis_pass_inactive_lock_days: {{ suse15cis_pass_inactive_lock_days }}

@@ -12,8 +12,8 @@
       elif ! grep -Pq -- '\binstall\h+'"$l_mod_name"'\h+(\/usr)?\/bin\/(false|true)\b' <<< "${a_modprope_config[*]}"; then
          a_output2+=("  - Kernel module: \"$l_mod_name\" is not fully disabled $l_out2")
       fi
-      if lsmod | grep "$l_mod_name" &> /dev/null; then # Check if the module is currently loaded
-         l_output2+=("  - Kernel module: \"$l_mod_name\" is loaded" "")
+      if lsmod | awk -v m="$l_mod_name" '$1 == m { f = 1 } END { exit !f }'; then # Check if the module is currently loaded
+         a_output2+=("  - Kernel module: \"$l_mod_name\" is loaded")
       fi
    }
    while IFS= read -r -d $'\0' l_module_dir; do
@@ -47,5 +47,6 @@
    else
       printf '%s\n' "" "-- Audit Result: --" "  ** REVIEW the following **" "${a_output2[@]}"
       [ "${#a_output[@]}" -gt 0 ] && printf '%s\n' "" "-- Correctly set: --" "${a_output[@]}" ""
+      exit 99
    fi
 }

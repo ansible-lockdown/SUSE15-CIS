@@ -7,6 +7,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - aide
     - patch
     - rule_6.1.1
@@ -66,6 +67,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - aide
     - file_integrity
     - patch
@@ -86,13 +88,17 @@
         job: "{{ suse15cis_aide_cron_job }}"
 
     - name: "6.1.2 | PATCH | Ensure filesystem integrity is regularly checked | aide service"
-      when: suse15cis_aide_scan == "timer"
+      when:
+        - suse15cis_aide_scan == "timer"
+        - not ansible_check_mode or 'aide' in ansible_facts['packages']
       ansible.builtin.systemd:
         name: aidecheck.service
         enabled: true
 
-    - name: "6.1.2 | PATCH | Ensure filesystem integrity is regularly checked | aide service"
-      when: suse15cis_aide_scan == "timer"
+    - name: "6.1.2 | PATCH | Ensure filesystem integrity is regularly checked | aide timer"
+      when:
+        - suse15cis_aide_scan == "timer"
+        - not ansible_check_mode or 'aide' in ansible_facts['packages']
       ansible.builtin.systemd:
         name: aidecheck.timer
         state: started
@@ -102,9 +108,11 @@
   when:
     - suse15cis_rule_6_1_3
     - not system_is_ec2
+    - not ansible_check_mode or 'aide' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - aide
     - file_integrity
     - patch
