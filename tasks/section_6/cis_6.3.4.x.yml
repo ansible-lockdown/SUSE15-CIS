@@ -5,6 +5,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - audit
     - auditd
     - rule_6.3.4.1
@@ -13,9 +14,10 @@
     - rule_6.3.4.4
   ansible.builtin.shell: |
     set -o pipefail
-    grep ^log_file /etc/audit/auditd.conf | awk '{ print $NF }'
+    grep -E '^\s*log_file\s*=' /etc/audit/auditd.conf | awk -F= '{ gsub(/[[:space:]]/, "", $2); print $2 }' | tail -n 1
   changed_when: false
   check_mode: false
+  failed_when: discovered_auditd_logfile.rc not in [ 0, 1 ]
   args:
     executable: "{{ suse15cis_shell_executable }}"
   register: discovered_auditd_logfile
@@ -25,12 +27,13 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.1
     - NIST800-53R5_AU-3
   ansible.builtin.file:
-    path: "{{ ((discovered_auditd_logfile.stdout | dirname) | default('/var/log/audit')) }}"
+    path: "{{ discovered_auditd_logfile.stdout | default('/var/log/audit/audit.log', true) | dirname }}"
     state: directory
     mode: 'g-w,o-rwx'
 
@@ -39,15 +42,17 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - audit
     - auditd
     - rule_6.3.4.2
     - rule_6.3.4.3
     - rule_6.3.4.4
   ansible.builtin.find:
-    paths: "{{ discovered_auditd_logfile.stdout | dirname }}"
-    patterns: "*.log"
+    paths: "{{ discovered_auditd_logfile.stdout | default('/var/log/audit/audit.log', true) | dirname }}"
     file_type: file
+    hidden: true
+    recurse: false
   register: discovered_audit_log_files
 
 - name: "6.3.4.2 | PATCH | Ensure audit log files mode is configured"
@@ -55,13 +60,14 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.2
     - NIST800-53R5_AU-3
   ansible.builtin.file:
     path: "{{ item.path }}"
-    mode: 'o-x,g-wx,o-rwx'
+    mode: 'u-x,g-wx,o-rwx'
   loop: "{{ discovered_audit_log_files.files }}"
 
 - name: "6.3.4.3 | PATCH | Ensure audit log files owner is configured"
@@ -69,6 +75,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.3
@@ -83,6 +90,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.4
@@ -106,6 +114,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - audit
     - auditd
     - rule_6.3.4.5
@@ -123,6 +132,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.5
@@ -132,14 +142,13 @@
   failed_when: discovered_audit_conf_file_mode.state not in '[ file, absent ]'
   register: discovered_audit_conf_file_mode
   loop: "{{ discovered_auditd_conf_files.files }}"
-  loop_control:
-    label: "{{ item.path }}"
 
 - name: "6.3.4.6 | PATCH | Ensure audit configuration files owner is configured"
   when: suse15cis_rule_6_3_4_6
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.6
@@ -149,14 +158,13 @@
   failed_when: discovered_audit_conf_file_owner.state not in '[ file, absent ]'
   register: discovered_audit_conf_file_owner
   loop: "{{ discovered_auditd_conf_files.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path }}"
 
 - name: "6.3.4.7 | PATCH | Ensure audit configuration files group owner is configured"
   when: suse15cis_rule_6_3_4_7
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.7
@@ -166,14 +174,13 @@
   failed_when: discovered_audit_conf_file_group.state not in '[ file, absent ]'
   register: discovered_audit_conf_file_group
   loop: "{{ discovered_auditd_conf_files.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path }}"
 
 - name: "6.3.4.8 | PATCH | Ensure audit tools mode is configured"
   when: suse15cis_rule_6_3_4_8
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.8
@@ -188,6 +195,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.9
@@ -202,6 +210,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.4.10

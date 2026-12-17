@@ -14,6 +14,39 @@
     name: crypto-policies-scripts
     state: present
 
+- name: "1.6.x | AUDIT | Discover the system-wide crypto policy and policy modules"
+  when: suse15cis_rule_1_6_2 or suse15cis_rule_1_6_4 or suse15cis_rule_1_6_5 or suse15cis_rule_1_6_6 or suse15cis_rule_1_6_7 or suse15cis_rule_5_1_4 or suse15cis_rule_5_1_5 or suse15cis_rule_5_1_6
+  tags: always
+  block:
+    - name: "1.6.x | AUDIT | Discover the system-wide crypto policy and policy modules | Gather system-wide crypto-policy"
+      ansible.builtin.shell: |
+        set -o pipefail
+        command -v update-crypto-policies >/dev/null 2>&1 || exit 0
+        update-crypto-policies --show
+      changed_when: false
+      check_mode: false
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: discovered_system_wide_crypto_policy
+
+    - name: "1.6.x | AUDIT | Discover the system-wide crypto policy and policy modules | Find policy modules"
+      ansible.builtin.find:
+        paths: /etc/crypto-policies/policies/modules
+        patterns: '*.pmod'
+      register: discovered_crypto_policy_pmods
+
+    - name: "1.6.x | AUDIT | Discover the system-wide crypto policy and policy modules | Check the applied policy matches the policy files"
+      ansible.builtin.shell: |
+        set -o pipefail
+        command -v update-crypto-policies >/dev/null 2>&1 || exit 0
+        update-crypto-policies --check
+      changed_when: false
+      failed_when: discovered_crypto_policy_check.rc not in [0, 1]
+      check_mode: false
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: discovered_crypto_policy_check
+
 - name: "1.6.2 | PATCH | Ensure system wide crypto policy is not set to legacy"
   when: suse15cis_rule_1_6_2
   tags:
@@ -25,23 +58,26 @@
     - rule_1.6.2
     - NIST800-53R5_SC-8
   block:
-    - name: "1.6.2 | AUDIT | Ensure system wide crypto policy is not set to legacy | Gather system-wide crypto-policy"
-      ansible.builtin.command: 'update-crypto-policies --show'
-      changed_when: false
-      check_mode: false
-      register: discovered_system_wide_crypto_policy
-
-    - name: "1.6.2 | AUDIT | Ensure system wide crypto policy is not set to legacy | set fact system policy"
+    - name: "1.6.2 | PATCH | Ensure system wide crypto policy is not set to legacy | Set policy when base policy is not the configured policy"
       ansible.builtin.set_fact:
         current_crypto_policy: "{{ discovered_system_wide_crypto_policy.stdout.split(':')[0] }}"
+      changed_when: not ansible_facts['fips'] | default(false) and discovered_system_wide_crypto_policy.stdout.split(':')[0] != suse15cis_crypto_policy  # noqa: no-handler
+      notify:
+        - Update Crypto Policy
+        - Set Crypto Policy
+
+    - name: "1.6.2 | PATCH | Ensure system wide crypto policy is not set to legacy | Reapply policy when the policy files changed since it was set"
+      ansible.builtin.debug:
+        msg: "The applied crypto policy does not match its policy files and is set again"
+      changed_when: not ansible_facts['fips'] | default(false) and discovered_crypto_policy_check.rc | default(0) == 1
+      notify:
+        - Update Crypto Policy
+        - Set Crypto Policy
 
     - name: "1.6.2 | AUDIT | Ensure system wide crypto policy is not set to legacy | set fact system policy submodule"
       when: "':' in discovered_system_wide_crypto_policy.stdout"
       ansible.builtin.set_fact:
         current_crypto_module: "{{ discovered_system_wide_crypto_policy.stdout.split(':')[1] }}"
-      notify:
-        - Update Crypto Policy
-        - Set Crypto Policy
 
 - name: "1.6.3 | PATCH | Ensure system wide crypto policy is not set in sshd configuration"
   when: suse15cis_rule_1_6_3
@@ -54,11 +90,19 @@
     - NIST800-53R5_SC-8
     - NIST800-53R5_IA-5
     - NIST800-53R5_AC-17
-  ansible.builtin.lineinfile:
-    path: /etc/sysconfig/sshd
-    regexp: ^CRYPTO_POLICY\s*=
-    state: absent
-  notify: Restart sshd
+  block:
+    - name: "1.6.3 | AUDIT | Ensure system wide crypto policy is not set in sshd configuration | Check sysconfig file"
+      ansible.builtin.stat:
+        path: /etc/sysconfig/ssh
+      register: discovered_sysconfig_ssh
+
+    - name: "1.6.3 | PATCH | Ensure system wide crypto policy is not set in sshd configuration | Comment out CRYPTO_POLICY"
+      when: discovered_sysconfig_ssh.stat.exists
+      ansible.builtin.replace:
+        path: /etc/sysconfig/ssh
+        regexp: '(?i)^(\s*CRYPTO_POLICY\s*=.*)$'
+        replace: '# \1'
+      notify: Restart sshd
 
 - name: "1.6.4 | PATCH | Ensure system wide crypto policy disables sha1 hash and signature support | Add submodule exclusion"
   when:
@@ -85,7 +129,7 @@
     - name: "1.6.4 | PATCH | Ensure system wide crypto policy disables sha1 hash and signature support | submodule to crypto policy modules"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':' + 'NO-SHA1' }}"
-      changed_when: discovered_no_sha1_template is changed  # noqa: no-handler
+      changed_when: discovered_no_sha1_template is changed or (not ansible_facts['fips'] | default(false) and 'NO-SHA1' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module))  # noqa: no-handler
       notify:
         - Update Crypto Policy
         - Set Crypto Policy
@@ -115,7 +159,7 @@
     - name: "1.6.5 | PATCH | Ensure system wide crypto policy disables macs less than 128 bits | submodule to crypto policy modules"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':' + 'NO-WEAKMAC' }}"
-      changed_when: discovered_no_weakmac_template is changed  # noqa: no-handler
+      changed_when: discovered_no_weakmac_template is changed or (not ansible_facts['fips'] | default(false) and 'NO-WEAKMAC' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module))  # noqa: no-handler
       notify:
         - Update Crypto Policy
         - Set Crypto Policy
@@ -145,7 +189,7 @@
     - name: "1.6.6 | PATCH | Ensure system wide crypto policy disables cbc for ssh | submodule to crypto policy modules"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':' + 'NO-SSHCBC' }}"
-      changed_when: discovered_no_sshcbc_template is changed  # noqa: no-handler
+      changed_when: discovered_no_sshcbc_template is changed or (not ansible_facts['fips'] | default(false) and 'NO-SSHCBC' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module))  # noqa: no-handler
       notify:
         - Update Crypto Policy
         - Set Crypto Policy
@@ -175,7 +219,7 @@
     - name: "1.6.7 | PATCH | Ensure system wide crypto policy disables chacha20-poly1305 for ssh | submodule to crypto policy modules"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':' + 'NO-SSHWEAKCIPHERS' }}"
-      changed_when: discovered_no_sshweakciphers_template is changed  # noqa: no-handler
+      changed_when: discovered_no_sshweakciphers_template is changed or (not ansible_facts['fips'] | default(false) and 'NO-SSHWEAKCIPHERS' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module))  # noqa: no-handler
       notify:
         - Update Crypto Policy
         - Set Crypto Policy

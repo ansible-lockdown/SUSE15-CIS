@@ -7,6 +7,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.1.1
@@ -25,6 +26,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - grub
@@ -51,6 +53,7 @@
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - grub
@@ -77,9 +80,11 @@
   when:
     - suse15cis_rule_6_3_1_4
     - not system_is_container
+    - not ansible_check_mode or 'audit' in ansible_facts['packages']
   tags:
     - level2-server
     - level2-workstation
+    - automated
     - patch
     - auditd
     - rule_6.3.1.4

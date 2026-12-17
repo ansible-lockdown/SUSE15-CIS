@@ -5,16 +5,17 @@
   tags:
     - level1-server
     - level1-workstation
+    - manual
     - patch
     - rule_1.2.2.1
     - NIST800-53R5_SI-2
-    - patch
   block:
     - name: "1.2.2.1 | PATCH | Ensure updates, patches, and additional security software are installed | packages"
       ansible.builtin.package:
         name: "*"
         state: latest
         type: package
+        update_cache: true
 
     - name: "1.2.2.1 | PATCH | Ensure updates, patches, and additional security software are installed | patches"
       ansible.builtin.package:

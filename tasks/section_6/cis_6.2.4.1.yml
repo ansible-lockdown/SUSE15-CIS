@@ -5,15 +5,44 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - logfiles
     - rule_6.2.4.1
   block:
+    - name: "6.2.4.1 | AUDIT | Ensure access to all logfiles has been configured | Discover the boot message service"
+      ansible.builtin.stat:
+        path: /usr/lib/systemd/system/klog.service
+      register: discovered_klog_service
+
+    - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | Create boot.msg without group write or other access"
+      when: discovered_klog_service.stat.exists
+      block:
+        - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | Create boot.msg without group write or other access | Drop-in directory"
+          ansible.builtin.file:
+            path: /etc/systemd/system/klog.service.d
+            state: directory
+            owner: root
+            group: root
+            mode: 'u+rwx,go+rx,go-w'
+
+        - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | Create boot.msg without group write or other access | Set UMask"
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/klog.service.d/60-cis-umask.conf
+            content: |
+              {{ file_managed_by_ansible }}
+              [Service]
+              UMask=0027
+            owner: root
+            group: root
+            mode: 'u-x,go-wx'
+          notify: Systemd_daemon_reload
 
     - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | find log files"
-      ansible.builtin.command: find /var/log/ -type f
+      ansible.builtin.command: find -L /var/log/ -type f
       changed_when: false
-      failed_when: false
+      check_mode: false
+      failed_when: discovered_logfiles.rc not in [ 0, 1 ]
       register: discovered_logfiles
 
     - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | change permissions SSSD min 660"
@@ -23,28 +52,29 @@
       ansible.builtin.file:
         path: "{{ item }}"
         mode: 'ug-x,o-rwx'
-      failed_when: discovered_logfile_list.state not in '[ file, absent ]'
+      failed_when: discovered_logfile_list.state not in ['file', 'link', 'absent']
       register: discovered_logfile_list
       loop: "{{ discovered_logfiles.stdout_lines }}"
 
     - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | change permissions tmp min 664"
       when:
         - discovered_logfiles.stdout_lines | length > 0
-        - item is match("/var/log/((u|b|w)tmp*|lastlog)")
+        - item | basename is match('(lastlog([.].*)?|(wtmp|btmp)([.-].*)?|README)$')
       ansible.builtin.file:
         path: "{{ item }}"
         mode: 'ug-x,o-wx'
-      failed_when: discovered_logfile_tmp_list.state not in '[ file, absent ]'
+      failed_when: discovered_logfile_tmp_list.state not in ['file', 'link', 'absent']
       register: discovered_logfile_tmp_list
       loop: "{{ discovered_logfiles.stdout_lines }}"
 
     - name: "6.2.4.1 | PATCH | Ensure access to all logfiles has been configured | change permissions else all 640"
       when:
         - discovered_logfiles.stdout_lines | length > 0
-        - item is not match("/var/log/((u|b|w)tmp*|lastlog|sssd)")
+        - item | basename is not match('(lastlog([.].*)?|(wtmp|btmp)([.-].*)?|README)$')
+        - item is not match('/var/log/sssd')
       ansible.builtin.file:
         path: "{{ item }}"
         mode: 'u-x,g-wx,o-rwx'
-      failed_when: discovered_logfile_all_list.state not in '[ file, absent ]'
+      failed_when: discovered_logfile_all_list.state not in ['file', 'link', 'absent']
       register: discovered_logfile_all_list
       loop: "{{ discovered_logfiles.stdout_lines }}"

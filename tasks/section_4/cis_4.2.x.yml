@@ -5,7 +5,7 @@
   tags:
     - level1-server
     - level1-workstation
-    - manual
+    - automated
     - patch
     - rule_4.2.1
     - NIST800-55_CA-9
@@ -52,11 +52,13 @@
 
 # Changed order as required by 4.2.3
 - name: "4.2.5 | PATCH | Ensure firewalld service is enabled and running | {{ suse15cis_firewall_package }} started and enabled"  # noqa name[template]
-  when: suse15cis_rule_4_2_5
+  when:
+    - suse15cis_rule_4_2_5
+    - not ansible_check_mode or 'firewalld' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
-    - manual
+    - automated
     - patch
     - firewalld
     - rule_4.2.5
@@ -67,31 +69,37 @@
     state: started
 
 - name: "4.2.3 | PATCH | Ensure firewalld loopback traffic is configured | firewalld"
-  when: suse15cis_rule_4_2_3
+  when:
+    - suse15cis_rule_4_2_3
+    - not ansible_check_mode or 'firewalld' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - firewalld
     - rule_4.2.3
     - NIST800-55_CA-9
-  vars:
-    ansible_python_interpreter: /usr/bin/python3
   ansible.posix.firewalld:
     rich_rule: "{{ item }}"
     zone: "{{ suse15cis_default_zone }}"
     permanent: true
-    immediate: true
     state: enabled
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  notify: Reload firewalld
   loop:
     - rule family="ipv4" source address="127.0.0.1" destination not address="127.0.0.1" drop
     - rule family="ipv6" source address="::1" destination not address="::1" drop
 
 - name: "4.2.4 | PATCH | Ensure default zone is set | firewalld"
-  when: suse15cis_rule_4_2_4
+  when:
+    - suse15cis_rule_4_2_4
+    - not ansible_check_mode or 'firewalld' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - firewalld
     - rule_4.2.4
@@ -100,6 +108,7 @@
     - name: "4.2.4 | AUDIT | Ensure default zone is set | firewalld | get current zone"
       ansible.builtin.command: firewall-cmd --get-default-zone
       changed_when: false
+      check_mode: false
       register: discovered_firewalld_default_zone
 
     - name: "4.2.4 | PATCH | Ensure default zone is set | firewalld | get current zone"

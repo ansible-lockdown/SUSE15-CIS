@@ -7,6 +7,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_5.3.2.4.1
     - pam
@@ -16,6 +17,7 @@
       when: suse15cis_use_pam_config
       ansible.builtin.command: pam-config --query --unix
       changed_when: false
+      check_mode: false
       failed_when: discovered_pam_nullok.rc not in [ 0, 1 ]
       register: discovered_pam_nullok
 
@@ -35,17 +37,22 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - pam
     - rule_5.3.2.4.2
     - NIST800-53R5_NA
   block:
     - name: "5.3.2.4.2 | AUDIT | Ensure pam_unix does not include remember | capture state"
-      when: not suse15cis_use_pam_config
       ansible.builtin.shell: |
         set -o pipefail
-        grep -PH -- '^\s*^\s*[^#\n\r]+\s+pam_unix\.so\b.*remember' /etc/pam.d/common-{password,password-pc,password.pam-config-backup}
+        for f in /etc/pam.d/common-password /etc/pam.d/common-password-pc /etc/pam.d/common-password.pam-config-backup; do
+          [ -e "$f" ] || continue
+          f="$(readlink -f "$f")"
+          grep -Pq -- '^\s*[^#\n\r]+\s+pam_unix\.so\b.*\bremember=' "$f" && echo "$f"
+        done | sort -u
       changed_when: false
+      check_mode: false
       failed_when: discovered_pam_remember.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
@@ -53,9 +60,8 @@
 
     - name: "5.3.2.4.2 | PATCH | Ensure pam_unix does not include remember | Ensure remember removed"
       when:
-        - not suse15cis_use_pam_config
         - discovered_pam_remember.stdout_lines is defined
-        - discovered_pam_remember.stdout_lines | length > 0
+        - not suse15cis_use_pam_config or item is search('pam-config-backup$')
       ansible.builtin.replace:
         path: "{{ item }}"
         regexp: remember=\d+
@@ -66,7 +72,7 @@
       when:
         - suse15cis_use_pam_config
         - discovered_pam_remember.stdout_lines is defined
-        - discovered_pam_remember.stdout_lines | length > 0
+        - discovered_pam_remember.stdout_lines | reject('search', 'pam-config-backup$') | list | length > 0
       ansible.builtin.command: pam-config -d --unix-remember
       changed_when: true
       notify: Update pam-config
@@ -78,6 +84,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - pam
     - rule_5.3.2.4.3
@@ -87,6 +94,7 @@
       when: suse15cis_use_pam_config
       ansible.builtin.command: "pam-config --query --unix --unix-{{ suse15cis_passwd_hash_algo }}"
       changed_when: false
+      check_mode: false
       failed_when: discovered_pam_pwhash.rc not in [ 0, 1 ]
       register: discovered_pam_pwhash
 
@@ -103,29 +111,32 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - pam
     - rule_5.3.2.4.4
     - NIST800-53R5_IA-5
   block:
-    - name: "5.3.2.4.4 | PATCH | Ensure pam_unix includes use_authtok | capture state"
+    - name: "5.3.2.4.4 | AUDIT | Ensure pam_unix includes use_authtok | capture files missing use_authtok"
       ansible.builtin.shell: |
         set -o pipefail
-        grep -PH -- '^\s*password\s+([^#\n\r]+)\s+pam_unix\.so\s+([^#\n\r]+\s+)?use_authtok\b' /etc/pam.d/common-{password,password-pc,password.pam-config-backup}
+        for f in /etc/pam.d/common-password /etc/pam.d/common-password-pc /etc/pam.d/common-password.pam-config-backup; do
+          [ -e "$f" ] || continue
+          f="$(readlink -f "$f")"
+          grep -Pq -- '^\s*password\s+[^#\n\r]+\s+pam_unix\.so\b' "$f" || continue
+          grep -Pq -- '^\s*password\s+[^#\n\r]+\s+pam_unix\.so\s+([^#\n\r]+\s+)?use_authtok\b' "$f" || echo "$f"
+        done | sort -u
       changed_when: false
+      check_mode: false
       failed_when: discovered_pam_authtok.rc not in [ 0, 1 ]
       args:
         executable: "{{ suse15cis_shell_executable }}"
       register: discovered_pam_authtok
 
-    - name: "5.3.2.4.4 | AUDIT | Ensure pam_unix includes use_authtok | configure pam_files if not set"
-      when:
-        - discovered_pam_authtok.stdout is not defined
-        - discovered_pam_authtok.stdout | length > 0
-      ansible.builtin.lineinfile:
-        path: "{{ item.path }}"
-        regexp: (\s*password\s+required\s+pam_unix\.so.*)\buse_authtok\b(.*)
-        line: \1\2 use_authtok
-        backrefs: true
+    - name: "5.3.2.4.4 | PATCH | Ensure pam_unix includes use_authtok | add use_authtok"
+      when: discovered_pam_authtok.stdout_lines | length > 0
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^(\s*password\s+(?:\[[^]]*\]|\S+)\s+pam_unix\.so)(?!.*\buse_authtok\b)'
+        replace: '\1 use_authtok'
       loop: "{{ discovered_pam_authtok.stdout_lines }}"
-      notify: Update pam-config

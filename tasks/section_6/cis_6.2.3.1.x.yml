@@ -4,9 +4,11 @@
   when:
     - suse15cis_rule_6_2_3_1_1
     - suse15cis_remote_log_server
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - manual
     - patch
     - rsyslog
     - rule_6.2.3.1.1
@@ -25,10 +27,13 @@
   notify: Restart rsyslog
 
 - name: "6.2.3.1.2 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client"
-  when: suse15cis_rule_6_2_3_1_2
+  when:
+    - suse15cis_rule_6_2_3_1_2
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rsyslog
     - rule_6.2.3.1.2

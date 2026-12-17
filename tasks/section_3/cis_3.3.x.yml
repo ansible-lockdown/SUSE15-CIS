@@ -7,6 +7,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.1
     - ip_forwarding
@@ -24,19 +25,20 @@
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       notify: Flush ipv4 route table
 
     - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv6 settings"
+      when:
+        - suse15cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       ansible.posix.sysctl:
         name: net.ipv6.conf.all.forwarding
         value: '0'
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       notify: Flush ipv6 route table
 
 - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled"
@@ -46,6 +48,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.2
     - packet_redirect
@@ -61,8 +64,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   loop:
     - net.ipv4.conf.all.send_redirects
     - net.ipv4.conf.default.send_redirects
@@ -73,6 +75,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.3
     - icmp
@@ -88,8 +91,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   notify: Flush ipv4 route table
 
 - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored"
@@ -97,6 +99,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.4
     - icmp
@@ -112,8 +115,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   notify: Flush ipv4 route table
 
 - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted"
@@ -121,6 +123,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.5
     - icmp
@@ -138,22 +141,23 @@
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       loop:
         - net.ipv4.conf.all.accept_redirects
         - net.ipv4.conf.default.accept_redirects
       notify: Flush ipv4 route table
 
     - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6 settings"
+      when:
+        - suse15cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       ansible.posix.sysctl:
         name: "{{ item }}"
         value: '0'
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       loop:
         - net.ipv6.conf.all.accept_redirects
         - net.ipv6.conf.default.accept_redirects
@@ -164,6 +168,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.6
     - icmp
@@ -179,8 +184,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   loop:
     - net.ipv4.conf.all.secure_redirects
     - net.ipv4.conf.default.secure_redirects
@@ -191,6 +195,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.7
     - reverse_path_filtering
@@ -206,8 +211,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   loop:
     - net.ipv4.conf.all.rp_filter
     - net.ipv4.conf.default.rp_filter
@@ -220,6 +224,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.8
     - routed_packets
@@ -237,22 +242,23 @@
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       loop:
         - net.ipv4.conf.all.accept_source_route
         - net.ipv4.conf.default.accept_source_route
       notify: Flush ipv4 route table
 
     - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6 settings"
+      when:
+        - suse15cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       ansible.posix.sysctl:
         name: "{{ item }}"
         value: '0'
         sysctl_set: true
         sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
         state: present
-        reload: true
-        ignoreerrors: true
+        reload: false
       loop:
         - net.ipv6.conf.all.accept_source_route
         - net.ipv6.conf.default.accept_source_route
@@ -263,6 +269,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.9
     - suspicious_packets
@@ -274,8 +281,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   loop:
     - net.ipv4.conf.all.log_martians
     - net.ipv4.conf.default.log_martians
@@ -286,6 +292,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.10
     - tcp_syn_cookies
@@ -301,17 +308,18 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   notify: Flush ipv4 route table
 
 - name: "3.3.11 | PATCH | Ensure IPv6 router advertisements are not accepted"
   when:
     - suse15cis_rule_3_3_11
     - suse15cis_ipv6_required
+    - prelim_ipv6_kernel.stat.exists
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - rule_3.3.11
     - ipv6
@@ -328,8 +336,7 @@
     sysctl_set: true
     sysctl_file: "{{ suse15cis_sysctl_network_conf }}"
     state: present
-    reload: true
-    ignoreerrors: true
+    reload: false
   loop:
     - net.ipv6.conf.all.accept_ra
     - net.ipv6.conf.default.accept_ra

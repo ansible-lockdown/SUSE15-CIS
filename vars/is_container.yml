@@ -7,7 +7,6 @@
 ## controls
 
 # Firewall
-suse15cis_firewall: None
 suse15cis_firewall_package: "none"
 
 # compliance facts include run timestamp - not idempotent in molecule/containers
@@ -15,8 +14,6 @@ create_benchmark_facts: false
 
 # GUI / GDM - not applicable in containers
 suse15cis_gui: false
-
-suse15cis_selinux_disable: true
 
 ## Related individual rules
 # bootloader
