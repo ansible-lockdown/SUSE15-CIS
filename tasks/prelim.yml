@@ -5,6 +5,7 @@
 
 - name: "PRELIM | Gather the package facts"
   tags: always
+  no_log: "{{ suse15cis_package_facts_no_log }}"
   ansible.builtin.package_facts:
     manager: auto
 
@@ -50,8 +51,17 @@
         min_int_uid: "{{ prelim_uid_min_id.stdout | default(min_int_uid, true) }}"
         max_int_uid: "{{ prelim_uid_max_id.stdout | default(max_int_uid, true) }}"
 
+- name: "PRELIM | Audit only is not run in check mode, stop the host"
+  when:
+    - audit_only
+    - ansible_check_mode
+  tags: run_audit
+  ansible.builtin.meta: end_host
+
 - name: "PRELIM | Include pre-remediation audit tasks"
-  when: run_audit or audit_only
+  when:
+    - run_audit or audit_only
+    - not ansible_check_mode
   tags: run_audit
   ansible.builtin.import_tasks: pre_remediation_audit.yml
 
@@ -151,7 +161,8 @@
   ansible.builtin.set_fact:
     prelim_tmp_svc: >-
       {{ ((prelim_tmp_mount_source.status | default({})).ActiveState | default('') == 'active' and
-          (prelim_tmp_mount_source.status | default({})).SourcePath | default('') != '/etc/fstab')
+          (prelim_tmp_mount_source.status | default({})).SourcePath | default('') != '/etc/fstab' and
+          (prelim_tmp_mount_source.status | default({})).UnitFileState | default('') is not match('masked'))
          if suse15cis_tmp_svc == 'auto'
          else suse15cis_tmp_svc | bool }}
 

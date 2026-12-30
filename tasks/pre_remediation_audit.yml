@@ -48,7 +48,7 @@
     extra_opts: "{{ (audit_conf_source is contains('github')) | ternary('--strip-components=1', []) }}"
 
 - name: Pre Audit Setup | Check the audit binary is available
-  when: run_audit
+  when: run_audit or audit_only
   block:
     - name: Pre Audit Setup | Check for the audit binary
       ansible.builtin.stat:
@@ -62,9 +62,9 @@
         msg: "Audit has been selected: unable to find the audit binary at {{ audit_bin }}"
 
 - name: Pre Audit Setup | Copy ansible default vars values to test audit
-  when: run_audit
+  when: run_audit or audit_only
   tags:
-    - goss_template
+    - syver_template
     - run_audit
   ansible.builtin.template:
     src: lockdown_audit.yml.j2
@@ -74,7 +74,7 @@
 - name: Pre Audit | Run pre_remediation audit {{ benchmark }}  # noqa name[template]
   ansible.builtin.shell: |
     set -o pipefail
-    umask 0022 && {{ audit_conf_dir }}/run_audit.sh -v {{ audit_vars_path }} -f {{ audit_format }} -m {{ audit_max_concurrent }} -o {{ pre_audit_outfile }} -g "{{ group_names }}"  # noqa yaml[line-length]
+    umask 0022 && {{ audit_conf_dir }}/run_audit.sh -v {{ audit_vars_path }} -f {{ audit_format }} -m {{ audit_max_concurrent }} -o {{ pre_audit_outfile }} -g "{{ group_names }}" {{ (audit_system_type | default('Server') | lower == 'workstation') | ternary('-w', '') }}  # noqa yaml[line-length]
   args:
     executable: "{{ suse15cis_shell_executable }}"
   changed_when: true
@@ -117,7 +117,7 @@
     - name: Pre Audit | Capture audit data if documentation format
       ansible.builtin.shell: |
         set -o pipefail
-        tail -2 "{{ pre_audit_outfile }}"  | tac | tr '\n' ' '
+        tail -2 "{{ pre_audit_outfile }}" | tac | tr '\n' ' '
       args:
         executable: "{{ suse15cis_shell_executable }}"
       changed_when: false

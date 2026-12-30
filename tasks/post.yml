@@ -3,6 +3,7 @@
 
 - name: POST | Gather the package facts after remediation
   tags: always
+  no_log: "{{ suse15cis_package_facts_no_log }}"
   ansible.builtin.package_facts:
     manager: auto
 

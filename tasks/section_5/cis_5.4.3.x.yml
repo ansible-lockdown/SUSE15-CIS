@@ -54,13 +54,36 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | set /etc/profile"
+    - name: "5.4.3.3 | AUDIT | Ensure default user umask is configured | Find global files setting umask"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -lPsi -- '^\h*umask\h+\S' /etc/profile /etc/bashrc /etc/bash.bashrc /etc/default/login
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_umask_files.rc not in [ 0, 1, 2 ]
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: discovered_umask_files
+
+    - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | Tighten weak umask statements"
       ansible.builtin.replace:
-        path: /etc/profile
-        regexp: '(?i)^([ \t]*umask[ \t]+)\d+'
+        path: "{{ item }}"
+        regexp: '(?i)^([ \t]*umask[ \t]+)(?!(?:{{ accepted_umask }})(?:[\s#;]|$))[^\s#;]+'
         replace: '\g<1>{{ suse15cis_bash_umask }}'
+      loop: "{{ discovered_umask_files.stdout_lines }}"
+      vars:
+        accepted_umask: "{{ (suse15cis_bash_umask in ['027', '0027']) | ternary('0?[0-7][2367]7|u=[rwx]{0,3},g=[rx]{0,2},o=', suse15cis_bash_umask | regex_escape) }}"
+
+    - name: "5.4.3.3 | AUDIT | Ensure default user umask is configured | Get /etc/login.defs value"
+      ansible.builtin.command: awk '$1 == "UMASK" {v = $2} END {print v}' /etc/login.defs
+      changed_when: false
+      check_mode: false
+      register: discovered_login_defs_umask
 
     - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | set /etc/login.defs"
+      when: >-
+        discovered_login_defs_umask.stdout is not match('^0?[0-7][2367]7$') or
+        (suse15cis_bash_umask not in ['027', '0027'] and discovered_login_defs_umask.stdout != suse15cis_bash_umask)
       ansible.builtin.lineinfile:
         path: /etc/login.defs
         regexp: '^\s*UMASK\s+'
@@ -75,6 +98,8 @@
     - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | remove setting elsewhere"
       ansible.builtin.replace:
         path: "{{ item.path }}"
-        regexp: (?i)^(\s*umask\s+\d*)
+        regexp: '(?i)^([ \t]*umask[ \t]+(?!(?:{{ accepted_umask }})(?:[\s#;]|$)))'
         replace: "#\\1"  # Set via CIS standards refer to /etc/profile
       loop: "{{ discovered_profile_scripts.files }}"
+      vars:
+        accepted_umask: "{{ (suse15cis_bash_umask in ['027', '0027']) | ternary('0?[0-7][2367]7|u=[rwx]{0,3},g=[rx]{0,2},o=', suse15cis_bash_umask | regex_escape) }}"

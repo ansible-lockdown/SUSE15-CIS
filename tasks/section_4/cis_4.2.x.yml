@@ -8,7 +8,7 @@
     - automated
     - patch
     - rule_4.2.1
-    - NIST800-55_CA-9
+    - NIST800-53R5_CA-9
     - firewalld
   block:
     - name: "4.2.1 | PATCH | Ensure firewalld is installed | package installed"
@@ -31,7 +31,7 @@
     - audit
     - firewalld
     - rule_4.2.2
-    - NIST800-55_CA-9
+    - NIST800-53R5_CA-9
   block:
     - name: "4.2.2 | AUDIT | Ensure firewalld drops unnecessary services and ports | Get list of services and ports"
       ansible.builtin.shell: |
@@ -62,7 +62,7 @@
     - patch
     - firewalld
     - rule_4.2.5
-    - NIST800-55_CA-9
+    - NIST800-53R5_CA-9
   ansible.builtin.systemd:
     name: firewalld
     enabled: true
@@ -79,7 +79,7 @@
     - patch
     - firewalld
     - rule_4.2.3
-    - NIST800-55_CA-9
+    - NIST800-53R5_CA-9
   ansible.posix.firewalld:
     rich_rule: "{{ item }}"
     zone: "{{ suse15cis_default_zone }}"
@@ -103,7 +103,7 @@
     - patch
     - firewalld
     - rule_4.2.4
-    - NIST800-55_CA-9
+    - NIST800-53R5_CA-9
   block:
     - name: "4.2.4 | AUDIT | Ensure default zone is set | firewalld | get current zone"
       ansible.builtin.command: firewall-cmd --get-default-zone

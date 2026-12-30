@@ -285,26 +285,32 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "5.4.2.6 | AUDIT | Ensure root user umask is configured | Check root shell files"
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop:
-        - /root/.bash_profile
-        - /root/.bashrc
-      register: discovered_root_shell_files
+    - name: "5.4.2.6 | AUDIT | Ensure root user umask is configured | Find root shell files and umask settings"
+      ansible.builtin.shell: |
+        set -o pipefail
+        for l_file in /root/.bash_profile /root/.bashrc; do
+          if grep -Psiq -- '^\h*umask\h+\S' "$l_file"; then echo "set:$l_file"; else echo "unset:$l_file"; fi
+        done
+      changed_when: false
+      check_mode: false
+      args:
+        executable: "{{ suse15cis_shell_executable }}"
+      register: discovered_root_umask_files
 
-    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Comment out umask less restrictive than 0027"
-      when: item.stat.exists
+    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Tighten weak umask statements"
+      when: item is match('set:')
       ansible.builtin.replace:
-        path: "{{ item.stat.path }}"
-        regexp: '(?i)^([ \t]*umask[ \t]+((\d{1,2}(\d[^7]|[^2-7]\d)\b)|(u=[rwx]{1,3},)?(((g=[rx]?[rx]?w[rx]?[rx]?\b)(,o=[rwx]{1,3})?)|((g=[wrx]{1,3},)?o=[wrx]{1,3}\b))).*)$'
-        replace: '# \1'
-      loop: "{{ discovered_root_shell_files.results }}"
+        path: "{{ item.split(':')[1] }}"
+        regexp: '(?i)^([ \t]*umask[ \t]+)(?!(?:{{ accepted_umask }})(?:[\s#;]|$))[^\s#;]+'
+        replace: '\g<1>{{ suse15cis_root_umask }}'
+      loop: "{{ discovered_root_umask_files.stdout_lines }}"
+      vars:
+        accepted_umask: "{{ (suse15cis_root_umask in ['027', '0027']) | ternary('0?[0-7][2367]7|u=[rwx]{0,3},g=[rx]{0,2},o=', suse15cis_root_umask | regex_escape) }}"
 
-    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Set umask"
+    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Add umask where none is set"
+      when: "'unset:/root/.bash_profile' in discovered_root_umask_files.stdout_lines"
       ansible.builtin.lineinfile:
         path: /root/.bash_profile
-        regexp: '^\s*umask\s'
         line: "umask {{ suse15cis_root_umask }}"
         create: true
         mode: 'g-wx,o-rwx'

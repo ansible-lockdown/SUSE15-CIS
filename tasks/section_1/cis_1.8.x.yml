@@ -115,7 +115,7 @@
         mode: 'u-x,go-wx'
       loop:
         - { regexp: '^user-db', line: 'user-db:user' }
-        - { regexp: '^system-db', line: 'system-db:local' }
+        - { regexp: '^\s*system-db:{{ suse15cis_dconf_db_name }}\s*$', line: 'system-db:{{ suse15cis_dconf_db_name }}' }
 
     - name: "1.8.4 | PATCH | Ensure GDM screen locks when the user is idle | Make db directory"
       ansible.builtin.file:

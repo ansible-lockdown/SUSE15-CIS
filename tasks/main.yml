@@ -120,6 +120,7 @@
 
 - name: "PRELIM | AUDIT | Gather the package facts after prelim"
   tags: always
+  no_log: "{{ suse15cis_package_facts_no_log }}"
   ansible.builtin.package_facts:
     manager: auto
 
@@ -179,7 +180,9 @@
     file: post.yml
 
 - name: Run post_remediation audit
-  when: run_audit
+  when:
+    - run_audit
+    - not ansible_check_mode
   tags: run_audit
   ansible.builtin.import_tasks:
     file: post_remediation_audit.yml

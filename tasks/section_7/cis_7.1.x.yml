@@ -33,8 +33,8 @@
     owner: root
     group: root
     mode: 'u-x,go-wx'
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_2.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_2
 
 - name: "7.1.3 | PATCH | Ensure access to /etc/group is configured"
   when: suse15cis_rule_7_1_3
@@ -69,8 +69,8 @@
     owner: root
     group: root
     mode: 'u-x,go-wx'
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_4.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_4
 
 - name: "7.1.5 | PATCH | Ensure access to /etc/shadow is configured"
   when: suse15cis_rule_7_1_5
@@ -86,7 +86,7 @@
   ansible.builtin.file:
     path: /etc/shadow
     owner: root
-    group: root
+    group: shadow
     mode: 'u-x,g-wx,o-rwx'
 
 - name: "7.1.6 | PATCH | Ensure access to /etc/shadow- is configured"
@@ -103,10 +103,10 @@
   ansible.builtin.file:
     path: /etc/shadow-
     owner: root
-    group: root
+    group: shadow
     mode: 'u-x,g-wx,o-rwx'
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_6.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_6
 
 - name: "7.1.7 | PATCH | Ensure access to /etc/gshadow is configured"
   when: suse15cis_rule_7_1_7
@@ -122,10 +122,10 @@
   ansible.builtin.file:
     path: /etc/gshadow
     owner: root
-    group: root
+    group: shadow
     mode: 'u-x,g-wx,o-rwx'
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_7.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_7
 
 - name: "7.1.8 | PATCH | Ensure access to /etc/gshadow- is configured"
   when: suse15cis_rule_7_1_8
@@ -141,10 +141,10 @@
   ansible.builtin.file:
     path: /etc/gshadow-
     owner: root
-    group: root
+    group: shadow
     mode: 'u-x,g-wx,o-rwx'
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_8.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_8
 
 - name: "7.1.9 | PATCH | Ensure access to /etc/shells is configured"
   when: suse15cis_rule_7_1_9
@@ -182,8 +182,8 @@
   loop:
     - /etc/security/opasswd
     - /etc/security/opasswd.old
-  failed_when: discovered_file_exists.state not in '[ file, absent ]'
-  register: discovered_file_exists
+  failed_when: discovered_file_state_7_1_10.state not in ['file', 'absent']
+  register: discovered_file_state_7_1_10
 
 - name: "7.1.11 | PATCH | Ensure world writable files and directories are secured"
   when: suse15cis_rule_7_1_11
@@ -202,7 +202,7 @@
       ansible.builtin.shell: |
         set -o pipefail
         findmnt -Dkerno fstype,target | awk '($1 !~ /^[[:space:]]*(nfs|proc|cifs|smb|vfat|iso9660|efivarfs|selinuxfs|ncpfs)/ && $2 !~ /^(\/run\/user|\/tmp|\/var\/tmp)(\/|$)/){print $2}' | while IFS= read -r l_mount; do
-          find "$l_mount" -xdev \( -path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" \) -prune -o \( -type f -perm -0002 -printf 'f %p\n' \) -o \( -type d -perm -0002 ! -perm -1000 -printf 'd %p\n' \) 2>/dev/null
+          find "$l_mount" -xdev \( -path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "*/docker/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" \) -prune -o \( -type f -perm -0002 -printf 'f %p\n' \) -o \( -type d -perm -0002 ! -perm -1000 -printf 'd %p\n' \) 2>/dev/null
         done
       failed_when: false
       changed_when: false
@@ -254,8 +254,20 @@
       ansible.builtin.shell: |
         set -o pipefail
         find / -maxdepth 0 \( {{ suse15cis_exclude_unowned_search_path }} \) -prune -o -print >/dev/null || exit 3
+        set -f
+        ux=""; gx=""
+        for f in uid gid; do
+          [ -r "/etc/sub$f" ] || continue
+          while IFS=: read -r _n s c || [ -n "$_n" ]; do
+            case "$s" in ''|*[!0-9]*) continue ;; esac
+            case "$c" in ''|*[!0-9]*) continue ;; esac
+            [ "$s" -gt 0 ] || continue
+            r="! ( -$f +$((s-1)) -$f -$((s+c)) )"
+            if [ "$f" = uid ]; then ux="$ux $r"; else gx="$gx $r"; fi
+          done < "/etc/sub$f"
+        done
         findmnt -Dkerno fstype,target | awk '($1 !~ /^[[:space:]]*(nfs|proc|cifs|smb|vfat|iso9660|efivarfs|selinuxfs|ncpfs)/ && $2 !~ /^\/run\/user(\/|$)/){print $2}' | while IFS= read -r l_mount; do
-          find "$l_mount" -xdev \( {{ suse15cis_exclude_unowned_search_path }} \) -prune -o \( -type f -o -type d \) \( -nouser -o -nogroup \) -print 2>/dev/null
+          find "$l_mount" -xdev \( {{ suse15cis_exclude_unowned_search_path }} \) -prune -o \( -type f -o -type d \) \( \( -nouser $ux -printf 'owner|%p\n' \) , \( -nogroup $gx -printf 'group|%p\n' \) \) 2>/dev/null
         done
       changed_when: false
       failed_when: discovered_unowned_files.rc not in [ 0, 1 ]
@@ -283,9 +295,9 @@
         - suse15cis_ownership_adjust
         - discovered_unowned_files_flatten | length > 0
       ansible.builtin.file:
-        path: "{{ item }}"
-        owner: "{{ suse15cis_unowned_owner }}"
-        group: "{{ suse15cis_ungrouped_group }}"
+        path: "{{ item.split('|', 1)[1] }}"
+        owner: "{{ item is match('owner[|]') | ternary(suse15cis_unowned_owner, omit) }}"
+        group: "{{ item is match('group[|]') | ternary(suse15cis_ungrouped_group, omit) }}"
       with_items:
         - "{{ discovered_unowned_files_flatten }}"
 

@@ -16,9 +16,15 @@
         state: latest
         type: package
         update_cache: true
+      register: discovered_update_packages
+      until: discovered_update_packages is success
+      retries: 1
 
     - name: "1.2.2.1 | PATCH | Ensure updates, patches, and additional security software are installed | patches"
       ansible.builtin.package:
         name: "*"
         state: latest
         type: patch
+      register: discovered_update_patches
+      until: discovered_update_patches is success
+      retries: 1
