@@ -24,6 +24,7 @@
 - 7.1.5-7.1.8 group shadow (addresses https://github.com/ansible-lockdown/UBUNTU22-CIS/issues/361) - Thank you @dderemiah
 - 7.1.11, 7.1.12 docker storage skipped
 - 7.1.12 owner and group fixed separately, subuid and subgid ranges skipped
+- 1.8.4-1.8.9, compliance facts: stricter file modes kept
 - audit binary syver v0.22.0
 - audit binary syver v0.25.0, includes the 0.23.0 security fix (GHSA-xmvc-vh2g-7q28)
 - optional syver release signature check (audit_bin_verify_signature)

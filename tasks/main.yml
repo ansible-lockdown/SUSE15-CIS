@@ -208,7 +208,7 @@
         dest: "{{ ansible_facts_path }}/compliance_facts.fact"
         owner: root
         group: root
-        mode: 'u-x,go=r'
+        mode: 'u-x,go-wx'
 
     - name: Create audit facts file with audit summary if audit details exist
       when: run_audit or audit_only
@@ -217,7 +217,7 @@
         dest: "{{ ansible_facts_path }}/audit_results.fact"
         owner: root
         group: root
-        mode: 'u-x,go=r'
+        mode: 'u-x,go-wx'
 
 - name: Fetch audit files
   when:
