@@ -120,6 +120,7 @@
 
 - name: "PRELIM | AUDIT | Gather the package facts after prelim"
   tags: always
+  no_log: "{{ suse15cis_package_facts_no_log }}"
   ansible.builtin.package_facts:
     manager: auto
 
@@ -179,7 +180,9 @@
     file: post.yml
 
 - name: Run post_remediation audit
-  when: run_audit
+  when:
+    - run_audit
+    - not ansible_check_mode
   tags: run_audit
   ansible.builtin.import_tasks:
     file: post_remediation_audit.yml
@@ -205,7 +208,7 @@
         dest: "{{ ansible_facts_path }}/compliance_facts.fact"
         owner: root
         group: root
-        mode: 'u-x,go=r'
+        mode: 'u-x,go-wx'
 
     - name: Create audit facts file with audit summary if audit details exist
       when: run_audit or audit_only
@@ -214,7 +217,7 @@
         dest: "{{ ansible_facts_path }}/audit_results.fact"
         owner: root
         group: root
-        mode: 'u-x,go=r'
+        mode: 'u-x,go-wx'
 
 - name: Fetch audit files
   when:

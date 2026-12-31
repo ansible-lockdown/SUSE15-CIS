@@ -30,7 +30,7 @@
     - name: "5.2.2 | PATCH | Ensure sudo commands use pty | Set use_pty"
       ansible.builtin.lineinfile:
         path: /etc/sudoers
-        regexp: '^\s*Defaults\s+use_pty\b'
+        regexp: '^\s*Defaults\s+use_pty\s*$'
         line: "Defaults    use_pty"
         validate: '/usr/sbin/visudo -cf %s'
 
@@ -69,7 +69,7 @@
     - NIST800-53R5_AU-12
   ansible.builtin.lineinfile:
     path: /etc/sudoers
-    regexp: ^Defaults logfile
+    regexp: '^\s*Defaults\s+logfile\s*=\s*[^,]+$'
     line: 'Defaults logfile="{{ suse15cis_sudolog_location }}"'
     validate: '/usr/sbin/visudo -cf %s'
 
@@ -101,10 +101,10 @@
       when: discovered_nopasswd_sudoers.stdout | length > 0
       ansible.builtin.replace:
         path: "{{ item }}"
-        regexp: '^((?!#|{% for name in suse15cis_sudoers_exclude_nopasswd_list %}{{ name }}{% if not loop.last -%}|{%- endif -%}{% endfor %}).*)NOPASSWD(.*)'
-        replace: '\1PASSWD\2'
+        regexp: '^([ \t]*(?:#{% if suse15cis_sudoers_exclude_nopasswd_list | length > 0 %}|(?:{{ suse15cis_sudoers_exclude_nopasswd_list | map("regex_escape") | join("|") }})[ \t,]{% endif %})(?:[^\n]*\\\n)*[^\n]*)|\bNO(PASSWD)\b'
+        replace: '\1\2'
         validate: '/usr/sbin/visudo -cf %s'
-      loop: "{{ discovered_nopasswd_sudoers.stdout_lines }}"
+      loop: "{{ discovered_nopasswd_sudoers.stdout_lines | unique }}"
 
 - name: "5.2.5 | PATCH | Ensure re-authentication for privilege escalation is not disabled globally"
   when:
@@ -155,7 +155,7 @@
     - name: "5.2.6 | AUDIT | Ensure sudo authentication timeout is configured correctly | Get files with timeout set"
       ansible.builtin.shell: |
         set -o pipefail
-        grep -isE '^\s*Defaults.*timestamp_timeout' /etc/sudoers /etc/sudoers.d/* | cut -d":" -f1 | sort -u
+        grep -PHos -- '^\h*Defaults.*\btimestamp_timeout\h*=\h*\K-?\d+(\.\d+)?' /etc/sudoers /etc/sudoers.d/* | sort -u
       changed_when: false
       check_mode: false
       failed_when: false
@@ -172,10 +172,10 @@
         validate: '/usr/sbin/visudo -cf %s'
 
     - name: "5.2.6 | PATCH | Ensure sudo authentication timeout is configured correctly | Set value if has results"
-      when: discovered_sudo_timeout_files.stdout | length > 0
+      when: item.split(':')[1] | float < 0 or item.split(':')[1] | float > suse15cis_sudo_timestamp_timeout | float
       ansible.builtin.replace:
-        path: "{{ item }}"
-        regexp: 'timestamp_timeout\s*=\s*-?\d+(\.\d+)?'
+        path: "{{ item.split(':')[0] }}"
+        regexp: '\btimestamp_timeout\s*=\s*{{ item.split(":")[1] | regex_escape }}(?![\d.])'
         replace: "timestamp_timeout={{ suse15cis_sudo_timestamp_timeout }}"
         validate: '/usr/sbin/visudo -cf %s'
       loop: "{{ discovered_sudo_timeout_files.stdout_lines }}"
@@ -197,15 +197,18 @@
         name: "{{ suse15cis_sugroup }}"
         state: present
 
-    - name: "5.2.7 | PATCH | Ensure access to the su command is restricted | remove users from group"
+    - name: "5.2.7 | PATCH | Ensure access to the su command is restricted | Set group members"
       ansible.builtin.lineinfile:
         path: /etc/group
         regexp: '^{{ suse15cis_sugroup }}(:.:.*:).*$'
-        line: '{{ suse15cis_sugroup }}\g<1>'
+        line: '{{ suse15cis_sugroup }}\g<1>{{ suse15cis_sugroup_members | join(",") }}'
         backrefs: true
 
     - name: "5.2.7 | PATCH | Ensure access to the su command is restricted | Setting pam_wheel to use_uid"
       ansible.builtin.lineinfile:
-        path: /etc/pam.d/su
+        path: "{{ item }}"
         regexp: '^(#)?auth\s+required\s+pam_wheel\.so'
         line: 'auth           required        pam_wheel.so use_uid group={{ suse15cis_sugroup }}'
+      loop:
+        - /etc/pam.d/su
+        - /etc/pam.d/su-l

@@ -22,6 +22,7 @@
 
     - name: "6.1.1 | PATCH | Ensure AIDE is installed | Recapture packages"
       when: discovered_aide_pkg_added.skipped is not defined
+      no_log: "{{ suse15cis_package_facts_no_log }}"
       ansible.builtin.package_facts:
         manager: auto
 

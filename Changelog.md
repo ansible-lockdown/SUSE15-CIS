@@ -4,7 +4,29 @@
 
 ## December 2026 - QA fixes
 
+- audit vars exported from live variables, all suse15cis_ overrides reach the audit (addresses https://github.com/ansible-lockdown/SUSE15-CIS/issues/56) - Thank you @PascalKont
+- audit_only without run_audit renders the audit vars file
+- shared audit tasks synced from Common
+- fetch_audit_output collects only the audits that ran
+- audit_system_type Workstation passed to the audit
+- tag goss_template renamed to syver_template
+- suse15cis_package_facts_no_log added, default false (addresses https://github.com/ansible-lockdown/RHEL10-CIS/issues/140) - Thank you @PascalKont
+- suse15cis_sugroup_members added, accounts kept in the su group (addresses https://github.com/ansible-lockdown/RHEL10-CIS/issues/137) - Thank you @skullbringer
+- 1.8.4 system-db line uses suse15cis_dconf_db_name, other databases kept
+- 5.2.2, 5.2.3 other options on a sudo Defaults line kept
+- 5.2.4 NOPASSWD removed with an empty exclude list, every tag on a line
+- 5.2.6 compliant lower timestamp_timeout kept
+- 5.2.7 pam_wheel also set in /etc/pam.d/su-l
+- 5.4.1.6 only accounts with a password hash expired
+- 5.4.2.6, 5.4.3.3 weak umask tightened in place, stricter umask kept
+- 5.4.3.3 weak umask fixed in bashrc, bash.bashrc and default/login
+- 6.3.1.2, 6.3.1.3 no leading space in an empty GRUB_CMDLINE_LINUX
+- 7.1.5-7.1.8 group shadow (addresses https://github.com/ansible-lockdown/UBUNTU22-CIS/issues/361) - Thank you @dderemiah
+- 7.1.11, 7.1.12 docker storage skipped
+- 7.1.12 owner and group fixed separately, subuid and subgid ranges skipped
+- 1.8.4-1.8.9, compliance facts: stricter file modes kept
 - audit binary syver v0.22.0
+- audit binary syver v0.25.0, includes the 0.23.0 security fix (GHSA-xmvc-vh2g-7q28)
 - optional syver release signature check (audit_bin_verify_signature)
 - ppc64le and s390x audit binary checksums
 - audit not run in check mode; audit run failures surface
@@ -93,6 +115,29 @@
 - 2.1.11 masked unit name ypserv.service
 - meta: community.crypto removed
 - prelim cron install tagged for 2.4.1.x and 6.1.2
+- collections: community.crypto removed from requirements
+- ci: aws-actions/configure-aws-credentials 6.3.3
+- ci: add-to-project action pinned to v2.0.1
+- crypto policy handler keeps FIPS on FIPS hosts
+- 1.6.x crypto-policies-scripts installed before the policy is read
+- 1.6.4-1.6.7 run on FIPS hosts
+- 5.1.4-5.1.6 run on FIPS hosts
+- 5.1.6 umac-128-etm added to the weak MAC list
+- 1.1.2.1.x masked tmp.mount no longer read as managing /tmp
+- 1.2.2.1 package and patch update retried once
+- 4.2.x NIST800-53R5_CA-9 tag
+- 5.4.1.1-5.4.1.3 stricter login.defs values kept
+- 5.4.1.5 stricter useradd INACTIVE value kept
+- 6.2.4.1 log file owner and group set per file class
+- 6.3.2.4 warning when space_left_action is email and no sendmail is present
+- 7.1.x file state registers named per control
+- auditd: vendor task,never rule commented out
+- restart and reload handlers skip stopped services
+- audit_only in check mode ends the host
+- pre-audit and post-audit skipped in check mode
+- fetch_audit_output copy mode fixed, failures raised as warnings
+- sshd weak cipher, kex and MAC lists passed to the audit
+- 4.2.x skipped when suse15cis_firewall_package is not firewalld
 
 ## November 2026 - backlog fixes
 

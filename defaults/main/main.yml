@@ -58,6 +58,11 @@ os_check: true
 ## Allow sysctl to be updated
 suse15cis_sysctl_update: true
 
+## Package facts output
+# The package facts tasks list every installed package when ansible runs with -v or a verbose callback.
+# Set to true to hide that output. Any error from those tasks is hidden as well.
+suse15cis_package_facts_no_log: false
+
 # A location that can be used as a temporary location to execute scripts
 # note the drive will need exec permissions used by 1.1.1.9
 suse15cis_temp_exec_location: /var
@@ -769,7 +774,8 @@ suse15cis_sshd_weak_kex:
   - diffie-hellman-group14-sha1
   - diffie-hellman-group-exchange-sha1
 suse15cis_sshd_weak_macs:
-  - hmac-md5,hmac-md5-96
+  - hmac-md5
+  - hmac-md5-96
   - hmac-ripemd160
   - hmac-sha1-96
   - umac-64@openssh.com
@@ -778,6 +784,7 @@ suse15cis_sshd_weak_macs:
   - hmac-ripemd160-etm@openssh.com
   - hmac-sha1-96-etm@openssh.com
   - umac-64-etm@openssh.com
+  - umac-128-etm@openssh.com
 
 ## SSH
 # This variable is used to control the verbosity of the logging produced by the SSH server.
@@ -857,6 +864,10 @@ suse15cis_sudo_timestamp_timeout: 15
 # one to specify a user group that is allowed to use the "su" command.
 # CIS requires that such a group be created (named according to site policy) and be kept empty.
 suse15cis_sugroup: nosugroup
+# Accounts that must keep su access (e.g. a password reconciliation account) are listed here and become
+# the only members of suse15cis_sugroup. Any member set here is an exception to the benchmark and needs a
+# documented site reason. Must be a list. Default empty, as CIS requires.
+suse15cis_sugroup_members: []
 
 ## 5.3.2.x
 # Ability to use pam-config tool to set pam settings
@@ -1247,7 +1258,8 @@ suse15cis_auditd_disk_full_action: halt
 suse15cis_auditd_disk_error_action: syslog
 
 # Control 6.3.2.4
-# Wait to do when space left is low.
+# What to do when space left is low.
+# email needs an MTA (/usr/lib/sendmail); without one the role raises a warning and the low space warning is not delivered.
 suse15cis_auditd_space_left_action: email
 suse15cis_auditd_admin_space_left_action: halt
 
@@ -1280,7 +1292,7 @@ suse15cis_no_world_write_adjust: true
 # 7.1.12 Ensure no files or directories without an owner and a group exist
 # find -path tests pruned from the unowned search; the task wraps them as \( ... \) -prune -o
 # (plus /var/*/private/* for systemd DynamicUser state directories)
-suse15cis_exclude_unowned_search_path: '-path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" -o -path "/var/*/private/*"'
+suse15cis_exclude_unowned_search_path: '-path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "*/docker/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" -o -path "/var/*/private/*"'
 
 # Control 7.1.12
 # The value of this variable specifies the owner that will be set for unowned files and directories.

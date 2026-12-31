@@ -67,14 +67,41 @@
     - NIST800-53R5_AU-8
     - NIST800-53R5_AU-12
     - NIST800-53R5_SI-5
-  ansible.builtin.lineinfile:
-    path: /etc/audit/auditd.conf
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-  notify: Restart auditd
-  loop:
-    - { regexp: "^space_left_action", line: "space_left_action = {{ suse15cis_auditd_space_left_action }}" }
-    - { regexp: "^admin_space_left_action", line: "admin_space_left_action = {{ suse15cis_auditd_admin_space_left_action }}" }
+  block:
+    - name: "6.3.2.4 | PATCH | Ensure system warns when audit logs are low on space | Set space left actions"
+      ansible.builtin.lineinfile:
+        path: /etc/audit/auditd.conf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      notify: Restart auditd
+      loop:
+        - { regexp: "^space_left_action", line: "space_left_action = {{ suse15cis_auditd_space_left_action }}" }
+        - { regexp: "^admin_space_left_action", line: "admin_space_left_action = {{ suse15cis_auditd_admin_space_left_action }}" }
+
+    - name: "6.3.2.4 | AUDIT | Ensure system warns when audit logs are low on space | Discover the sendmail auditd uses for email"
+      when: suse15cis_auditd_space_left_action == 'email'
+      ansible.builtin.stat:
+        path: /usr/lib/sendmail
+        follow: true
+      register: discovered_auditd_sendmail
+
+    - name: "6.3.2.4 | AUDIT | Ensure system warns when audit logs are low on space | Warning if no sendmail"
+      when:
+        - suse15cis_auditd_space_left_action == 'email'
+        - not discovered_auditd_sendmail.stat.executable | default(false)
+      block:
+        - name: "6.3.2.4 | AUDIT | Ensure system warns when audit logs are low on space | Warning if no sendmail"
+          ansible.builtin.debug:
+            msg: >-
+              Warning!! space_left_action is email but /usr/lib/sendmail is not executable - no MTA is installed,
+              the low space warning is not delivered. Install and configure an MTA or set
+              suse15cis_auditd_space_left_action to exec, single or halt
+
+        - name: "6.3.2.4 | AUDIT | Ensure system warns when audit logs are low on space | Warn Count"
+          ansible.builtin.import_tasks:
+            file: warning_facts.yml
+          vars:
+            warn_control_id: '6.3.2.4'
 
 - name: "PATCH | Configure other keys for auditd.conf"
   when:

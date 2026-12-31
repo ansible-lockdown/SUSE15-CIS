@@ -31,6 +31,27 @@
     executable: "{{ suse15cis_shell_executable }}"
   register: discovered_auditd_syscalls
 
+- name: "POST | AUDITD | Stop the vendor rules suppressing syscall auditing"
+  when: not system_is_container
+  block:
+    - name: "POST | AUDITD | Stop the vendor rules suppressing syscall auditing | Find rules files with a task never rule"
+      ansible.builtin.find:
+        paths: /etc/audit/rules.d
+        patterns: '*.rules'
+        contains: '^\s*-a\s+(task,never|never,task)\b'
+      register: discovered_audit_task_never_files
+
+    - name: "POST | AUDITD | Stop the vendor rules suppressing syscall auditing | Comment out task never rules"
+      ansible.builtin.replace:
+        path: "{{ item.path }}"
+        regexp: '^(\s*-a\s+(?:task,never|never,task)\b.*)$'
+        replace: '# \1'
+      loop: "{{ discovered_audit_task_never_files.files }}"
+      notify:
+        - Auditd rules reload
+        - Audit_immutable_fact
+        - Restart auditd
+
 - name: "POST | AUDITD | Apply auditd template for section 6.3.3.x"
   when: update_audit_template
   ansible.builtin.template:

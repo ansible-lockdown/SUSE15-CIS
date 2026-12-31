@@ -103,7 +103,7 @@
       when: "'NO-SSHWEAKCIPHERS' not in suse15cis_crypto_policy_module"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':NO-SSHWEAKCIPHERS' }}"
-      changed_when: not ansible_facts['fips'] | default(false) and 'NO-SSHWEAKCIPHERS' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)
+      changed_when: "'NO-SSHWEAKCIPHERS' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)"
       notify:
         - Update Crypto Policy
         - Set Crypto Policy
@@ -146,7 +146,7 @@
       when: "'NO-SHA1' not in suse15cis_crypto_policy_module"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':NO-SHA1' }}"
-      changed_when: not ansible_facts['fips'] | default(false) and 'NO-SHA1' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)
+      changed_when: "'NO-SHA1' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)"
       notify:
         - Update Crypto Policy
         - Set Crypto Policy
@@ -189,7 +189,7 @@
       when: "'NO-SSHWEAKMACS' not in suse15cis_crypto_policy_module"
       ansible.builtin.set_fact:
         suse15cis_crypto_policy_module: "{{ suse15cis_crypto_policy_module + ':' + 'NO-SSHWEAKMACS' }}"
-      changed_when: not ansible_facts['fips'] | default(false) and 'NO-SSHWEAKMACS' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)
+      changed_when: "'NO-SSHWEAKMACS' not in discovered_system_wide_crypto_policy.stdout | default(suse15cis_crypto_policy_module)"
       notify:
         - Update Crypto Policy
         - Set Crypto Policy

@@ -95,7 +95,7 @@ rather a remediation tool to be used after an audit has been conducted.
 
 - SUSE Linux Enterprise 15 / openSUSE Leap 15
 - ansible-core 2.16.1 or newer
-- Collections listed in [collections/requirements.yml](collections/requirements.yml): `community.general`, `community.crypto`, `ansible.posix`
+- Collections listed in [collections/requirements.yml](collections/requirements.yml): `community.general`, `ansible.posix`
 - If using the audit: access to download or add the syver binary and audit content to the system (other options are
   available for getting the content onto the host)
 

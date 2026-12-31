@@ -3,7 +3,7 @@
 - name: Post Audit | Run post_remediation {{ benchmark }} audit  # noqa name[template]
   ansible.builtin.shell: |
     set -o pipefail
-    umask 0022 && {{ audit_conf_dir }}/run_audit.sh -v {{ audit_vars_path }} -f {{ audit_format }} -m {{ audit_max_concurrent }} -o {{ post_audit_outfile }} -g "{{ group_names }}"  # noqa yaml[line-length]
+    umask 0022 && {{ audit_conf_dir }}/run_audit.sh -v {{ audit_vars_path }} -f {{ audit_format }} -m {{ audit_max_concurrent }} -o {{ post_audit_outfile }} -g "{{ group_names }}" {{ (audit_system_type | default('Server') | lower == 'workstation') | ternary('-w', '') }}  # noqa yaml[line-length]
   args:
     executable: "{{ suse15cis_shell_executable }}"
   changed_when: true
@@ -46,7 +46,7 @@
     - name: Post Audit | Capture audit data if documentation format
       ansible.builtin.shell: |
         set -o pipefail
-        tail -2 "{{ post_audit_outfile }}"  | tac | tr '\n' ' '
+        tail -2 "{{ post_audit_outfile }}" | tac | tr '\n' ' '
       args:
         executable: "{{ suse15cis_shell_executable }}"
       changed_when: false
